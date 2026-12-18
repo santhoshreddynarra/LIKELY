@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { sendSuccess } from "../utils/apiResponse";
+import { createAuthRouter } from "./auth/auth.routes";
 import { createHealthRouter } from "./health/health.routes";
 import type { HealthCheckDeps } from "./health/health.service";
 import { createJobsRouter } from "./jobs/jobs.routes";
+import { createProfileRouter } from "./profile/profile.routes";
 
 export function createV1Router(options?: {
   healthDeps?: HealthCheckDeps;
@@ -17,12 +19,16 @@ export function createV1Router(options?: {
       endpoints: {
         health: "/api/health",
         v1Health: "/api/v1/health",
+        auth: "/api/v1/auth",
+        profile: "/api/v1/profile",
         jobs: "/api/v1/jobs"
       }
     });
   });
 
   router.use("/health", createHealthRouter(options?.healthDeps));
+  router.use("/auth", createAuthRouter());
+  router.use("/profile", createProfileRouter());
   router.use("/jobs", createJobsRouter());
 
   return router;
