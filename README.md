@@ -154,6 +154,15 @@ Likely evaluates opportunities with two separate layers without invoking LLMs on
 - **Transparent Relevance Score (`0–100`):** Combines Skill Match (`40%`), Education & Eligibility Fit (`30%`), Role Relevance (`20%`), and Location/Work-Mode Preference (`10%`) alongside offline deterministic semantic embeddings and skill-cluster similarity.
 - **PostgreSQL Caching & Auto-Recalculation:** Results are cached in `JobMatch` with student and job SHA-256 snapshot hashes and recalculated automatically whenever profile preferences, resumes, or ingested jobs change (`/api/v1/matches/recommended`, `/api/v1/matches/jobs/:identifier`, `/api/v1/matches/recalculate`).
 
+### 10. Real-Time Opportunity Alerts (Phase 7)
+
+When newly ingested jobs arrive, the Redis + BullMQ worker (`likely-notification-dispatch`) executes a 7-step alert pipeline:
+1. Validates active, open, non-expired listings.
+2. Finds matching student candidates and evaluates hard eligibility + transparent relevance scores.
+3. Filters strictly by user preferences (no alerts on `INELIGIBLE`, honors graduation-year filters, `minMatchScore` threshold, and active Saved Searches).
+4. Prevents duplicates (`Notification.dedupeKey`) and enforces anti-spam rate limits (`maxAlertsPerDay`, hourly burst guard, and BullMQ worker rate limiting) with automatic retries on transient errors.
+5. Dispatches over authenticated **Socket.IO** rooms (`user:<userId>`), **Email** (`SMTP_*` via `nodemailer`), and **explicit opt-in Telegram** (`TELEGRAM_BOT_TOKEN`), storing notification & channel delivery history in PostgreSQL (`/alerts`).
+
 ---
 
 ## Testing & Verification

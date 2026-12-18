@@ -1,21 +1,28 @@
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
+  CreateSavedSearchRequest,
   EligibilityStatus,
   HealthCheckPayload,
   JobListQuery,
   JobMatchSummary,
   JobSummary,
   LoginRequest,
+  NotificationListResponse,
+  NotificationSummary,
   OpportunityType,
   RecalculateMatchesResponse,
   RecommendedMatchesResponse,
   RegisterRequest,
   ResumeSummary,
   SavedJobSummary,
+  SavedSearchSummary,
   StudentAccountPayload,
+  UpdateAlertPreferencesRequest,
   UpdateProfileAndOnboardingRequest,
   UpdateResumeReviewRequest,
+  UpdateSavedSearchRequest,
+  UserPreferenceSummary,
   WorkMode
 } from "@likely/shared";
 import axios, { AxiosError } from "axios";
@@ -218,5 +225,86 @@ export async function recalculateMatches(
   const response = await apiClient.post<
     ApiSuccessResponse<RecalculateMatchesResponse>
   >("/v1/matches/recalculate", jobIds ? { jobIds } : {});
+  return response.data.data;
+}
+
+export async function fetchNotifications(params?: {
+  page?: number;
+  limit?: number;
+  unreadOnly?: boolean;
+}): Promise<ApiSuccessResponse<NotificationListResponse>> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<NotificationListResponse>
+  >("/v1/alerts/notifications", { params });
+  return response.data;
+}
+
+export async function markNotificationRead(
+  id: string
+): Promise<NotificationSummary> {
+  const response = await apiClient.patch<ApiSuccessResponse<NotificationSummary>>(
+    `/v1/alerts/notifications/${encodeURIComponent(id)}/read`
+  );
+  return response.data.data;
+}
+
+export async function markAllNotificationsRead(): Promise<{
+  markedCount: number;
+}> {
+  const response = await apiClient.post<
+    ApiSuccessResponse<{ markedCount: number }>
+  >("/v1/alerts/notifications/read-all");
+  return response.data.data;
+}
+
+export async function fetchAlertPreferences(): Promise<UserPreferenceSummary> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<UserPreferenceSummary>
+  >("/v1/alerts/preferences");
+  return response.data.data;
+}
+
+export async function updateAlertPreferences(
+  payload: UpdateAlertPreferencesRequest
+): Promise<UserPreferenceSummary> {
+  const response = await apiClient.patch<
+    ApiSuccessResponse<UserPreferenceSummary>
+  >("/v1/alerts/preferences", payload);
+  return response.data.data;
+}
+
+export async function fetchSavedSearches(): Promise<SavedSearchSummary[]> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<SavedSearchSummary[]>
+  >("/v1/alerts/saved-searches");
+  return response.data.data;
+}
+
+export async function createSavedSearch(
+  payload: CreateSavedSearchRequest
+): Promise<SavedSearchSummary> {
+  const response = await apiClient.post<ApiSuccessResponse<SavedSearchSummary>>(
+    "/v1/alerts/saved-searches",
+    payload
+  );
+  return response.data.data;
+}
+
+export async function updateSavedSearch(
+  id: string,
+  payload: UpdateSavedSearchRequest
+): Promise<SavedSearchSummary> {
+  const response = await apiClient.patch<
+    ApiSuccessResponse<SavedSearchSummary>
+  >(`/v1/alerts/saved-searches/${encodeURIComponent(id)}`, payload);
+  return response.data.data;
+}
+
+export async function deleteSavedSearch(
+  id: string
+): Promise<{ id: string; deleted: true }> {
+  const response = await apiClient.delete<
+    ApiSuccessResponse<{ id: string; deleted: true }>
+  >(`/v1/alerts/saved-searches/${encodeURIComponent(id)}`);
   return response.data.data;
 }

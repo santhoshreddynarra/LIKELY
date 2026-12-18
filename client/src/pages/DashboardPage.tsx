@@ -33,6 +33,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { OpportunityCard } from "@/features/opportunities/OpportunityCard";
 import { OpportunityDetailModal } from "@/features/opportunities/OpportunityDetailModal";
 import {
+  fetchNotifications,
   fetchRecommendedMatches,
   fetchResumes,
   fetchSavedJobs,
@@ -80,6 +81,11 @@ export function DashboardPage() {
   const resumesQuery = useQuery({
     queryKey: ["resumes"],
     queryFn: fetchResumes
+  });
+
+  const notificationsQuery = useQuery({
+    queryKey: ["notifications", "summary"],
+    queryFn: () => fetchNotifications({ limit: 3 })
   });
 
   const saveMutation = useMutation({
@@ -397,13 +403,28 @@ export function DashboardPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <Bell className="h-4 w-4 text-accent" />
-                <Badge variant="neutral">Upcoming</Badge>
+                <Badge
+                  variant={
+                    (notificationsQuery.data?.data.unreadCount ?? 0) > 0
+                      ? "accent"
+                      : "neutral"
+                  }
+                >
+                  {notificationsQuery.data?.data.unreadCount ?? 0} unread
+                </Badge>
               </div>
               <CardTitle className="mt-2">Eligibility Alerts</CardTitle>
               <CardDescription>
-                Receive real-time alerts when matching internships or deadlines
-                appear.
+                Real-time Socket.IO, Email, and Telegram opt-in notifications for
+                eligible opportunities.
               </CardDescription>
+              <div className="pt-2">
+                <Link to="/alerts">
+                  <Button variant="outline" size="sm">
+                    Configure Alerts
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
           </Card>
         </div>

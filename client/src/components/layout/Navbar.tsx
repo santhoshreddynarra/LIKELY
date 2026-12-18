@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { ArrowRight, LogOut, Menu, User, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Bell, LogOut, Menu, User, X } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LikelyWordmark } from "@/components/brand/LikelyWordmark";
 import { Button } from "@/components/ui/Button";
 import { useOptionalAuth } from "@/features/auth/AuthContext";
+import { fetchNotifications } from "@/lib/api";
 
 interface NavbarProps {
   onOpenMobileSidebar?: () => void;
@@ -23,7 +25,15 @@ export function Navbar({
   const isJobs = location.pathname.startsWith("/jobs");
   const isDashboard = location.pathname.startsWith("/dashboard");
   const isResumes = location.pathname.startsWith("/resumes");
+  const isAlerts = location.pathname.startsWith("/alerts");
   const isAuthenticated = Boolean(auth?.isAuthenticated && auth.user);
+
+  const notificationsQuery = useQuery({
+    queryKey: ["notifications", "summary"],
+    queryFn: () => fetchNotifications({ limit: 5 }),
+    enabled: isAuthenticated
+  });
+  const unreadCount = notificationsQuery.data?.data?.unreadCount ?? 0;
 
   const handleLogout = async () => {
     if (!auth) return;
@@ -107,6 +117,16 @@ export function Navbar({
               >
                 Resumes
               </Link>
+              <Link
+                to="/alerts"
+                className={
+                  isAlerts
+                    ? "text-accent font-semibold"
+                    : "hover:text-ink transition-colors"
+                }
+              >
+                Alerts
+              </Link>
             </>
           ) : null}
         </nav>
@@ -114,6 +134,18 @@ export function Navbar({
         <div className="hidden items-center gap-2.5 md:flex">
           {isAuthenticated && auth?.user ? (
             <>
+              <Link
+                to="/alerts"
+                aria-label="Open notifications and alerts"
+                className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-strong bg-surface text-ink hover:bg-surface-muted transition-colors"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {unreadCount > 0 ? (
+                  <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold text-white">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                ) : null}
+              </Link>
               <Link to="/profile">
                 <Button
                   variant="outline"
@@ -221,6 +253,13 @@ export function Navbar({
                   className="py-1 hover:text-ink"
                 >
                   Resumes
+                </Link>
+                <Link
+                  to="/alerts"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-1 hover:text-ink"
+                >
+                  Alerts {unreadCount > 0 ? `(${unreadCount})` : ""}
                 </Link>
                 <Link
                   to="/profile"

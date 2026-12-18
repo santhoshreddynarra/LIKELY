@@ -8,6 +8,7 @@ import type {
 } from "@likely/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BellPlus,
   Bookmark,
   ChevronLeft,
   ChevronRight,
@@ -34,7 +35,12 @@ import {
 } from "@/features/onboarding/options";
 import { OpportunityCard } from "@/features/opportunities/OpportunityCard";
 import { OpportunityDetailModal } from "@/features/opportunities/OpportunityDetailModal";
-import { fetchJobs, saveJob, unsaveJob } from "@/lib/api";
+import {
+  createSavedSearch,
+  fetchJobs,
+  saveJob,
+  unsaveJob
+} from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 const PAGE_LIMIT = 10;
@@ -43,6 +49,8 @@ export function JobsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [inspectedJob, setInspectedJob] = useState<JobSummary | null>(null);
+  const [saveSearchOpen, setSaveSearchOpen] = useState(false);
+  const [savedSearchName, setSavedSearchName] = useState("");
   const { notify } = useToast();
   const auth = useOptionalAuth();
   const navigate = useNavigate();
@@ -149,6 +157,21 @@ export function JobsPage() {
         title: "Could not update saved role",
         description: "Please try again.",
         variant: "error"
+      });
+    }
+  });
+
+  const saveSearchMutation = useMutation({
+    mutationFn: (payload: Parameters<typeof createSavedSearch>[0]) =>
+      createSavedSearch(payload),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["saved-searches"] });
+      setSaveSearchOpen(false);
+      setSavedSearchName("");
+      notify({
+        title: "Saved search alert enabled",
+        description: `You'll receive alerts matching "${created.name}".`,
+        variant: "success"
       });
     }
   });
@@ -429,20 +452,30 @@ export function JobsPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {isAuthenticated ? (
-              <Button
-                variant={savedOnly ? "primary" : "outline"}
-                size="sm"
-                onClick={() =>
-                  updateParam({ savedOnly: savedOnly ? "" : "true" })
-                }
-                leftIcon={
-                  <Bookmark
-                    className={cn("h-3.5 w-3.5", savedOnly && "fill-current")}
-                  />
-                }
-              >
-                Saved only
-              </Button>
+              <>
+                <Button
+                  variant={savedOnly ? "primary" : "outline"}
+                  size="sm"
+                  onClick={() =>
+                    updateParam({ savedOnly: savedOnly ? "" : "true" })
+                  }
+                  leftIcon={
+                    <Bookmark
+                      className={cn("h-3.5 w-3.5", savedOnly && "fill-current")}
+                    />
+                  }
+                >
+                  Saved only
+                </Button>
+                <Button
+                  variant={saveSearchOpen ? "primary" : "outline"}
+                  size="sm"
+                  onClick={() => setSaveSearchOpen((prev) => !prev)}
+                  leftIcon={<BellPlus className="h-3.5 w-3.5" />}
+                >
+                  Save search alert
+                </Button>
+              </>
             ) : null}
 
             <Button
@@ -456,6 +489,47 @@ export function JobsPage() {
             </Button>
           </div>
         </div>
+
+        {isAuthenticated && saveSearchOpen ? (
+          <div className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-accent-border bg-accent-soft/40 p-4">
+            <div className="min-w-[220px] flex-1">
+              <Input
+                label="Saved search name"
+                placeholder="e.g. 2027 Backend Internships"
+                value={savedSearchName}
+                onChange={(e) => setSavedSearchName(e.target.value)}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              isLoading={saveSearchMutation.isPending}
+              disabled={!savedSearchName.trim()}
+              onClick={() =>
+                saveSearchMutation.mutate({
+                  name: savedSearchName.trim(),
+                  queryFilters: {
+                    search: queryPayload.search,
+                    opportunityType: queryPayload.opportunityType,
+                    workMode: queryPayload.workMode,
+                    gradYear: queryPayload.gradYear,
+                    degree: queryPayload.degree,
+                    branch: queryPayload.branch,
+                    location: queryPayload.location,
+                    skills: queryPayload.skills,
+                    minStipendInr: queryPayload.minStipendInr,
+                    hasCompensation: queryPayload.hasCompensation
+                  },
+                  gradYears: queryPayload.gradYear ? [queryPayload.gradYear] : [],
+                  alertsEnabled: true
+                })
+              }
+            >
+              Enable Alert for Current Filters
+            </Button>
+          </div>
+        ) : null}
 
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Desktop Sidebar Filters */}

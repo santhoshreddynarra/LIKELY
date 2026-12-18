@@ -6,6 +6,8 @@ import {
   ProtectedRoute,
   PublicOnlyRoute
 } from "@/features/auth/ProtectedRoute";
+import { NotificationsRealtimeBridge } from "@/features/alerts/NotificationsRealtimeBridge";
+import { AlertsPage } from "@/pages/AlertsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { JobDetailPage } from "@/pages/JobDetailPage";
 import { JobsPage } from "@/pages/JobsPage";
@@ -31,6 +33,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <AuthProvider>
+          <NotificationsRealtimeBridge />
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<LandingPage />} />
@@ -84,6 +87,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <ResumesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/alerts"
+                element={
+                  <ProtectedRoute>
+                    <AlertsPage />
                   </ProtectedRoute>
                 }
               />

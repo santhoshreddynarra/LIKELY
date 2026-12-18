@@ -132,7 +132,12 @@ vi.mock("@/lib/api", async () => {
     fetchResumes: vi.fn(),
     uploadResumeFile: vi.fn(),
     updateResumeReview: vi.fn(),
-    deleteResumeFile: vi.fn()
+    deleteResumeFile: vi.fn(),
+    fetchNotifications: vi.fn().mockResolvedValue({
+      success: true,
+      data: { notifications: [], unreadCount: 0 },
+      meta: { page: 1, limit: 5, total: 0, totalPages: 1 }
+    })
   };
 });
 

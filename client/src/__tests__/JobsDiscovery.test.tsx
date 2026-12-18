@@ -98,7 +98,13 @@ vi.mock("@/lib/api", async () => {
     fetchJobByIdentifier: vi.fn(),
     saveJob: vi.fn(),
     unsaveJob: vi.fn(),
-    fetchSavedJobs: vi.fn().mockResolvedValue([])
+    fetchSavedJobs: vi.fn().mockResolvedValue([]),
+    fetchNotifications: vi.fn().mockResolvedValue({
+      success: true,
+      data: { notifications: [], unreadCount: 0 },
+      meta: { page: 1, limit: 5, total: 0, totalPages: 1 }
+    }),
+    createSavedSearch: vi.fn()
   };
 });
 
