@@ -1,72 +1,24 @@
-import type { AuthUser, JobSummary, PaginationMeta } from "@likely/shared";
+import type {
+  AuthUser,
+  JobMatchSummary,
+  JobSummary,
+  PaginationMeta
+} from "@likely/shared";
 import type { Prisma } from "@prisma/client";
 import { getPrismaClient } from "../../config/prisma";
 import { NotFoundError, UnauthorizedError } from "../../utils/appError";
+import {
+  compareEligibilityPriority,
+  ensureMatchesForJobs
+} from "../matching/matching.service";
 import type { ListJobsQuery } from "./jobs.schema";
+import {
+  jobInclude,
+  serializeJob,
+  type JobWithRelations
+} from "./jobs.serializer";
 
-export const jobInclude = {
-  company: {
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      websiteUrl: true,
-      logoUrl: true,
-      industry: true,
-      headquarters: true,
-      isVerified: true
-    }
-  },
-  skills: {
-    select: {
-      id: true,
-      name: true,
-      normalizedName: true,
-      isRequired: true
-    },
-    orderBy: [{ isRequired: "desc" as const }, { name: "asc" as const }]
-  }
-} satisfies Prisma.JobInclude;
-
-export type JobWithRelations = Prisma.JobGetPayload<{
-  include: typeof jobInclude;
-}>;
-
-export function serializeJob(
-  job: JobWithRelations,
-  savedJobIds?: Set<string>
-): JobSummary {
-  return {
-    id: job.id,
-    title: job.title,
-    slug: job.slug,
-    opportunityType: job.opportunityType,
-    workMode: job.workMode,
-    status: job.status,
-    location: job.location,
-    isIndiaRemote: job.isIndiaRemote,
-    stipendMin: job.stipendMin,
-    stipendMax: job.stipendMax,
-    ctcMinLpa: job.ctcMinLpa,
-    ctcMaxLpa: job.ctcMaxLpa,
-    currency: job.currency,
-    durationMonths: job.durationMonths,
-    minCgpa: job.minCgpa,
-    maxActiveBacklogs: job.maxActiveBacklogs,
-    eligibleBranches: job.eligibleBranches,
-    eligibleDegrees: job.eligibleDegrees,
-    eligibleGradYears: job.eligibleGradYears,
-    description: job.description,
-    eligibilityNotes: job.eligibilityNotes,
-    applyUrl: job.applyUrl,
-    deadlineAt: job.deadlineAt ? job.deadlineAt.toISOString() : null,
-    postedAt: job.postedAt ? job.postedAt.toISOString() : null,
-    createdAt: job.createdAt.toISOString(),
-    isSaved: savedJobIds ? savedJobIds.has(job.id) : false,
-    company: job.company,
-    skills: job.skills
-  };
-}
+export { jobInclude, serializeJob, type JobWithRelations };
 
 function normalizeSkillToken(skill: string): string {
   return skill.trim().toLowerCase().replace(/\s+/g, "-");
@@ -293,83 +245,76 @@ export async function listActiveJobs(
   };
 
   let savedJobIds: Set<string> | undefined;
-  let studentContext: {
-    graduationYear: number | null;
-    branch: string | null;
-    degree: string | null;
-    skills: string[];
-    preferredTypes: string[];
-    preferredWorkModes: string[];
-    preferredLocations: string[];
-  } | null = null;
 
   if (authUser) {
-    const [savedRows, userRecord] = await Promise.all([
-      prisma.savedJob.findMany({
-        where: { userId: authUser.id },
-        select: { jobId: true }
-      }),
-      query.sort === "relevance"
-        ? prisma.user.findUnique({
-            where: { id: authUser.id },
-            select: {
-              profile: {
-                select: {
-                  graduationYear: true,
-                  branch: true,
-                  degree: true,
-                  skills: true
-                }
-              },
-              preference: {
-                select: {
-                  preferredTypes: true,
-                  preferredWorkModes: true,
-                  preferredLocations: true
-                }
-              }
-            }
-          })
-        : Promise.resolve(null)
-    ]);
-
+    const savedRows = await prisma.savedJob.findMany({
+      where: { userId: authUser.id },
+      select: { jobId: true }
+    });
     savedJobIds = new Set(savedRows.map((row) => row.jobId));
-    if (userRecord) {
-      studentContext = {
-        graduationYear: userRecord.profile?.graduationYear ?? null,
-        branch: userRecord.profile?.branch ?? null,
-        degree: userRecord.profile?.degree ?? null,
-        skills: userRecord.profile?.skills ?? [],
-        preferredTypes: userRecord.preference?.preferredTypes ?? [],
-        preferredWorkModes: userRecord.preference?.preferredWorkModes ?? [],
-        preferredLocations: userRecord.preference?.preferredLocations ?? []
-      };
-    }
   }
 
-  if (query.sort === "relevance" && (query.search || studentContext)) {
+  if (query.sort === "relevance" && (query.search || authUser)) {
     const candidates = await prisma.job.findMany({
       where,
       include: jobInclude,
       orderBy: [{ postedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }]
     });
 
+    const matchMap = authUser
+      ? (await ensureMatchesForJobs(authUser.id, candidates)).matchByJobId
+      : new Map<string, JobMatchSummary>();
+
     const scored = candidates
-      .map((job) => ({
-        job,
-        score: computeRelevanceScore(job, query.search, studentContext),
-        recencyMs: (job.postedAt ?? job.createdAt).getTime()
-      }))
+      .map((job) => {
+        const match = matchMap.get(job.id) ?? null;
+        const keywordScore = query.search
+          ? computeRelevanceScore(job, query.search, null)
+          : 0;
+        return {
+          job,
+          match,
+          keywordScore,
+          recencyMs: (job.postedAt ?? job.createdAt).getTime()
+        };
+      })
       .sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
+        if (authUser && a.match && b.match) {
+          if (query.search) {
+            const eligBonus = (m: JobMatchSummary) =>
+              m.eligibilityStatus === "ELIGIBLE"
+                ? 25
+                : m.eligibilityStatus === "POSSIBLY_ELIGIBLE"
+                  ? 10
+                  : m.eligibilityStatus === "INELIGIBLE"
+                    ? -40
+                    : 0;
+            const totalA = a.keywordScore + a.match.overallScore * 0.5 + eligBonus(a.match);
+            const totalB = b.keywordScore + b.match.overallScore * 0.5 + eligBonus(b.match);
+            if (totalB !== totalA) return totalB - totalA;
+          } else {
+            const eligDiff = compareEligibilityPriority(
+              a.match.eligibilityStatus,
+              b.match.eligibilityStatus
+            );
+            if (eligDiff !== 0) return eligDiff;
+            if (b.match.overallScore !== a.match.overallScore) {
+              return b.match.overallScore - a.match.overallScore;
+            }
+          }
+        } else if (b.keywordScore !== a.keywordScore) {
+          return b.keywordScore - a.keywordScore;
+        }
         return b.recencyMs - a.recencyMs;
       });
 
     const total = scored.length;
-    const paged = scored.slice(skip, skip + query.limit).map((entry) => entry.job);
+    const paged = scored.slice(skip, skip + query.limit);
 
     return {
-      items: paged.map((job) => serializeJob(job, savedJobIds)),
+      items: paged.map(({ job, match }) =>
+        serializeJob(job, savedJobIds, match ?? undefined)
+      ),
       meta: {
         page: query.page,
         limit: query.limit,
@@ -393,8 +338,14 @@ export async function listActiveJobs(
     prisma.job.count({ where })
   ]);
 
+  const matchMap = authUser
+    ? (await ensureMatchesForJobs(authUser.id, rows)).matchByJobId
+    : new Map<string, JobMatchSummary>();
+
   return {
-    items: rows.map((job) => serializeJob(job, savedJobIds)),
+    items: rows.map((job) =>
+      serializeJob(job, savedJobIds, authUser ? matchMap.get(job.id) ?? null : undefined)
+    ),
     meta: {
       page: query.page,
       limit: query.limit,
@@ -421,18 +372,23 @@ export async function getJobByIdentifier(
   }
 
   let savedJobIds: Set<string> | undefined;
+  let match: JobMatchSummary | undefined;
   if (authUser) {
-    const saved = await prisma.savedJob.findUnique({
-      where: {
-        userId_jobId: {
-          userId: authUser.id,
-          jobId: job.id
-        }
-      },
-      select: { jobId: true }
-    });
+    const [saved, matchResult] = await Promise.all([
+      prisma.savedJob.findUnique({
+        where: {
+          userId_jobId: {
+            userId: authUser.id,
+            jobId: job.id
+          }
+        },
+        select: { jobId: true }
+      }),
+      ensureMatchesForJobs(authUser.id, [job])
+    ]);
     savedJobIds = saved ? new Set([saved.jobId]) : new Set();
+    match = matchResult.matchByJobId.get(job.id);
   }
 
-  return serializeJob(job, savedJobIds);
+  return serializeJob(job, savedJobIds, match);
 }

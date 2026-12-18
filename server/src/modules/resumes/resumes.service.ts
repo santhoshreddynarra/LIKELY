@@ -15,6 +15,7 @@ import {
   NotFoundError
 } from "../../utils/appError";
 import { validateResumeFile } from "../../utils/fileValidation";
+import { recalculateMatchesForUser } from "../matching/matching.service";
 import type { UpdateResumeBody, UploadResumeBody } from "./resumes.schema";
 
 function serializeResume(row: Resume): ResumeSummary {
@@ -180,6 +181,8 @@ export async function uploadAndParseResume(
       return row;
     });
 
+    await recalculateMatchesForUser(userId, { onlyExistingCache: true });
+
     return serializeResume(created);
   } catch (err) {
     await storage.deleteObject(storageKey).catch(() => undefined);
@@ -269,6 +272,8 @@ export async function updateResumeForUser(
     return updatedResume;
   });
 
+  await recalculateMatchesForUser(userId, { onlyExistingCache: true });
+
   return serializeResume(updated);
 }
 
@@ -317,6 +322,7 @@ export async function deleteResumeForUser(
   });
 
   await storage.deleteObject(resume.storageKey);
+  await recalculateMatchesForUser(userId, { onlyExistingCache: true });
 
   return { id: resume.id, deleted: true };
 }

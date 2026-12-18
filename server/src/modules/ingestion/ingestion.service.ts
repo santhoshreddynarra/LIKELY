@@ -7,6 +7,7 @@ import type {
 import type { JobSource, Prisma } from "@prisma/client";
 import { getPrismaClient } from "../../config/prisma";
 import { NotFoundError } from "../../utils/appError";
+import { recalculateMatchesForJobs } from "../matching/matching.service";
 import type {
   IngestBatchBody,
   ListRunsQuery,
@@ -335,6 +336,7 @@ export async function processIngestionBatch(
   let itemsMarkedClosed = 0;
   let itemsSkipped = 0;
 
+  const changedJobIds: string[] = [];
   const seenExternalIds = new Set<string>();
   const seenCanonicalUrls = new Set<string>();
 
@@ -462,6 +464,7 @@ export async function processIngestionBatch(
         });
 
         itemsCreated += 1;
+        changedJobIds.push(created.id);
         continue;
       }
 
@@ -545,6 +548,7 @@ export async function processIngestionBatch(
       });
 
       itemsUpdated += 1;
+      changedJobIds.push(existingJob.id);
     }
 
     // Mark disappeared ACTIVE listings from this source as POSSIBLY_CLOSED
@@ -594,6 +598,7 @@ export async function processIngestionBatch(
           });
 
           itemsMarkedClosed += 1;
+          changedJobIds.push(activeJob.id);
         }
       }
     }
@@ -633,6 +638,8 @@ export async function processIngestionBatch(
       fetchRun: serializeFetchRun(fetchRun)
     };
   });
+
+  await recalculateMatchesForJobs(changedJobIds);
 
   return result;
 }

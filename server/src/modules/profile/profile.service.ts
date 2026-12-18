@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { getPrismaClient } from "../../config/prisma";
 import { NotFoundError } from "../../utils/appError";
 import { getStudentAccountById, serializeStudentAccount } from "../auth/auth.service";
+import { recalculateMatchesForUser } from "../matching/matching.service";
 import type { UpdateProfileBody } from "./profile.schema";
 
 const accountUserSelect = {
@@ -157,6 +158,8 @@ export async function updateStudentProfileByUserId(
       select: accountUserSelect
     });
   });
+
+  await recalculateMatchesForUser(userId, { onlyExistingCache: true });
 
   return serializeStudentAccount(updated);
 }

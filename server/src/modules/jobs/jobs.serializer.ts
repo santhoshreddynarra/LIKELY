@@ -1,0 +1,68 @@
+import type { JobMatchSummary, JobSummary } from "@likely/shared";
+import type { Prisma } from "@prisma/client";
+
+export const jobInclude = {
+  company: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      websiteUrl: true,
+      logoUrl: true,
+      industry: true,
+      headquarters: true,
+      isVerified: true
+    }
+  },
+  skills: {
+    select: {
+      id: true,
+      name: true,
+      normalizedName: true,
+      isRequired: true
+    },
+    orderBy: [{ isRequired: "desc" as const }, { name: "asc" as const }]
+  }
+} satisfies Prisma.JobInclude;
+
+export type JobWithRelations = Prisma.JobGetPayload<{
+  include: typeof jobInclude;
+}>;
+
+export function serializeJob(
+  job: JobWithRelations,
+  savedJobIds?: Set<string>,
+  match?: JobMatchSummary | null
+): JobSummary {
+  return {
+    id: job.id,
+    title: job.title,
+    slug: job.slug,
+    opportunityType: job.opportunityType,
+    workMode: job.workMode,
+    status: job.status,
+    location: job.location,
+    isIndiaRemote: job.isIndiaRemote,
+    stipendMin: job.stipendMin,
+    stipendMax: job.stipendMax,
+    ctcMinLpa: job.ctcMinLpa,
+    ctcMaxLpa: job.ctcMaxLpa,
+    currency: job.currency,
+    durationMonths: job.durationMonths,
+    minCgpa: job.minCgpa,
+    maxActiveBacklogs: job.maxActiveBacklogs,
+    eligibleBranches: job.eligibleBranches,
+    eligibleDegrees: job.eligibleDegrees,
+    eligibleGradYears: job.eligibleGradYears,
+    description: job.description,
+    eligibilityNotes: job.eligibilityNotes,
+    applyUrl: job.applyUrl,
+    deadlineAt: job.deadlineAt ? job.deadlineAt.toISOString() : null,
+    postedAt: job.postedAt ? job.postedAt.toISOString() : null,
+    createdAt: job.createdAt.toISOString(),
+    isSaved: savedJobIds ? savedJobIds.has(job.id) : false,
+    company: job.company,
+    skills: job.skills,
+    ...(match !== undefined ? { match } : {})
+  };
+}
