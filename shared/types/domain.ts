@@ -39,7 +39,9 @@ export type JobHistoryAction =
   | "MARKED_POSSIBLY_CLOSED"
   | "EXPIRED"
   | "REOPENED"
-  | "ARCHIVED";
+  | "ARCHIVED"
+  | "FLAGGED_FOR_REVIEW"
+  | "REVIEW_RESOLVED";
 
 export type ResumeParseStatus =
   | "PENDING"
@@ -672,4 +674,140 @@ export interface AddCustomQuestionRequest {
   prompt: string;
   type?: ApplicationQuestionType;
   required?: boolean;
+}
+
+export interface AdminQueueStatus {
+  name: string;
+  waiting: number;
+  active: number;
+  completed: number;
+  failed: number;
+  delayed: number;
+}
+
+export interface AdminNotificationChannelStat {
+  sent: number;
+  failed: number;
+  pending: number;
+  skipped: number;
+}
+
+export interface AdminNotificationStats {
+  totalNotifications: number;
+  last24hNotifications: number;
+  unreadNotifications: number;
+  deliveriesByStatus: Record<DeliveryStatus, number>;
+  deliveriesByChannel: Record<NotificationChannel, AdminNotificationChannelStat>;
+}
+
+export interface AdminOverviewStats {
+  totalJobs: number;
+  activeJobs: number;
+  possiblyClosedJobs: number;
+  expiredJobs: number;
+  archivedJobs: number;
+  jobsDiscoveredToday: number;
+  jobsDiscoveredLast24h: number;
+  duplicateCountTotal: number;
+  duplicateCountToday: number;
+  flaggedForReviewCount: number;
+  sourceHealthCounts: Record<SourceHealthStatus, number>;
+  activeSourcesCount: number;
+  disabledSourcesCount: number;
+  failedRunsLast24h: number;
+  workerStatus: {
+    redisStatus: string;
+    redisLatencyMs?: number;
+    notificationWorkerRunning: boolean;
+    activeFetchRuns: number;
+    lastFetchAt: string | null;
+    queues: AdminQueueStatus[];
+  };
+  notificationStats: AdminNotificationStats;
+}
+
+export interface AdminSourceSummary extends JobSourceSummary {
+  safeConfig: Record<string, unknown> | null;
+  activeJobCount: number;
+  totalJobCount: number;
+  failedRunsCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminFetchRunSummary extends FetchRunSummary {
+  metadata: Record<string, unknown> | null;
+}
+
+export interface AdminJobInspectionSummary {
+  id: string;
+  title: string;
+  slug: string;
+  status: JobStatus;
+  opportunityType: OpportunityType;
+  workMode: WorkMode;
+  location: string;
+  isIndiaRemote: boolean;
+  canonicalUrl: string;
+  applyUrl: string;
+  externalId: string | null;
+  contentHash: string | null;
+  minCgpa: number | null;
+  maxActiveBacklogs: number | null;
+  eligibleBranches: string[];
+  eligibleDegrees: string[];
+  eligibleGradYears: number[];
+  stipendMin: number | null;
+  stipendMax: number | null;
+  ctcMinLpa: number | null;
+  ctcMaxLpa: number | null;
+  description: string;
+  eligibilityNotes: string | null;
+  needsReview: boolean;
+  reviewReason: string | null;
+  flaggedAt: string | null;
+  lastSeenAt: string | null;
+  missingRunCount: number;
+  postedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  companyName: string;
+  sourceId: string | null;
+  sourceSlug: string | null;
+  sourceName: string | null;
+  skills: Array<{ name: string; normalizedName: string; isRequired: boolean }>;
+}
+
+export interface AdminAuditLogSummary {
+  id: string;
+  adminUserId: string;
+  adminName: string;
+  adminEmail: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  summary: string;
+  previousState: Record<string, unknown> | null;
+  newState: Record<string, unknown> | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface UpdateAdminSourceRequest {
+  isActive?: boolean;
+  rateLimitMs?: number;
+  reason?: string;
+}
+
+export interface ReviewAdminJobRequest {
+  needsReview: boolean;
+  reviewReason?: string | null;
+  nextStatus?: "ACTIVE" | "POSSIBLY_CLOSED" | "ARCHIVED";
+}
+
+export interface RetrySourceResponse {
+  source: AdminSourceSummary;
+  mode: "queued" | "executed";
+  message: string;
+  fetchRun?: AdminFetchRunSummary | null;
 }

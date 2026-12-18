@@ -77,6 +77,8 @@ enum JobHistoryAction {
   EXPIRED
   REOPENED
   ARCHIVED
+  FLAGGED_FOR_REVIEW
+  REVIEW_RESOLVED
 }
 
 enum ResumeParseStatus {
@@ -130,6 +132,7 @@ model User {
   jobMatches         JobMatch[]
   savedSearches      SavedSearch[]
   applicationHistory ApplicationHistory[]
+  adminAuditLogs     AdminAuditLog[]
 }
 
 model StudentProfile {
@@ -255,6 +258,10 @@ model Job {
   contentHash       String?
   lastSeenAt        DateTime?
   missingRunCount   Int             @default(0)
+  needsReview       Boolean         @default(false)
+  reviewReason      String?         @db.Text
+  flaggedAt         DateTime?
+  flaggedById       String?
   closedAt          DateTime?
   deadlineAt        DateTime?
   postedAt          DateTime?
@@ -281,6 +288,7 @@ model Job {
   @@index([canonicalUrl])
   @@index([companyId])
   @@index([deadlineAt])
+  @@index([needsReview, updatedAt(sort: Desc)])
 }
 
 model JobSkill {
@@ -510,4 +518,23 @@ model JobMatch {
   @@unique([userId, jobId])
   @@index([userId, eligibilityStatus, overallScore(sort: Desc)])
   @@index([jobId])
+}
+
+model AdminAuditLog {
+  id            String   @id @default(cuid())
+  adminUserId   String
+  action        String
+  targetType    String
+  targetId      String
+  summary       String
+  previousState Json?
+  newState      Json?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  adminUser User @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([adminUserId, createdAt(sort: Desc)])
+  @@index([targetType, targetId])
 }
