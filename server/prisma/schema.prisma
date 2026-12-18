@@ -79,6 +79,14 @@ enum JobHistoryAction {
   ARCHIVED
 }
 
+enum ResumeParseStatus {
+  PENDING
+  COMPLETED
+  NEEDS_REVIEW
+  SCANNED_PDF
+  FAILED
+}
+
 model User {
   id                    String    @id @default(cuid())
   email                 String    @unique
@@ -125,23 +133,32 @@ model StudentProfile {
 }
 
 model Resume {
-  id            String   @id @default(cuid())
-  userId        String
-  title         String
-  fileName      String
-  fileUrl       String
-  mimeType      String
-  fileSizeBytes Int
-  extractedText String?  @db.Text
-  parsedSkills  String[] @default([])
-  isPrimary     Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              String            @id @default(cuid())
+  userId          String
+  title           String
+  fileName        String
+  fileUrl         String
+  storageKey      String
+  storageProvider String            @default("local")
+  mimeType        String
+  fileSizeBytes   Int
+  parseStatus     ResumeParseStatus @default(PENDING)
+  parseError      String?           @db.Text
+  extractedText   String?           @db.Text
+  parsedSkills    String[]          @default([])
+  parsedData      Json?
+  reviewedData    Json?
+  isReviewed      Boolean           @default(false)
+  isPrimary       Boolean           @default(false)
+  parsedAt        DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   applications Application[]
 
   @@index([userId, isPrimary])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model Company {

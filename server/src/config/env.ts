@@ -25,7 +25,16 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .optional()
     .transform((val) => (val === undefined ? undefined : val === "true")),
-  INGESTION_API_KEY: z.string().min(16).optional().or(z.literal(""))
+  INGESTION_API_KEY: z.string().min(16).optional().or(z.literal("")),
+  STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_LOCAL_ROOT: z.string().default("./.storage/resumes"),
+  RESUME_MAX_SIZE_MB: z.coerce.number().int().min(1).max(25).default(5),
+  PYTHON_EXECUTABLE: z.string().min(1).default("python"),
+  S3_BUCKET: z.string().optional().or(z.literal("")),
+  S3_REGION: z.string().default("ap-south-1"),
+  S3_ENDPOINT: z.string().optional().or(z.literal("")),
+  S3_ACCESS_KEY_ID: z.string().optional().or(z.literal("")),
+  S3_SECRET_ACCESS_KEY: z.string().optional().or(z.literal(""))
 });
 
 export type AppEnv = Omit<z.infer<typeof envSchema>, "COOKIE_SECURE"> & {
@@ -63,6 +72,15 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     JWT_EXPIRES_IN: parsed.data.JWT_EXPIRES_IN,
     AUTH_COOKIE_NAME: parsed.data.AUTH_COOKIE_NAME,
     INGESTION_API_KEY: parsed.data.INGESTION_API_KEY || undefined,
+    STORAGE_PROVIDER: parsed.data.STORAGE_PROVIDER,
+    STORAGE_LOCAL_ROOT: parsed.data.STORAGE_LOCAL_ROOT,
+    RESUME_MAX_SIZE_MB: parsed.data.RESUME_MAX_SIZE_MB,
+    PYTHON_EXECUTABLE: parsed.data.PYTHON_EXECUTABLE,
+    S3_BUCKET: parsed.data.S3_BUCKET || undefined,
+    S3_REGION: parsed.data.S3_REGION,
+    S3_ENDPOINT: parsed.data.S3_ENDPOINT || undefined,
+    S3_ACCESS_KEY_ID: parsed.data.S3_ACCESS_KEY_ID || undefined,
+    S3_SECRET_ACCESS_KEY: parsed.data.S3_SECRET_ACCESS_KEY || undefined,
     corsOriginsList,
     cookieSecure
   };

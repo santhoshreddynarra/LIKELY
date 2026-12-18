@@ -41,6 +41,72 @@ export type JobHistoryAction =
   | "REOPENED"
   | "ARCHIVED";
 
+export type ResumeParseStatus =
+  | "PENDING"
+  | "COMPLETED"
+  | "NEEDS_REVIEW"
+  | "SCANNED_PDF"
+  | "FAILED";
+
+export interface ResumeEducationEntry {
+  institution: string | null;
+  degree: string | null;
+  branch: string | null;
+  graduationYear: number | null;
+  cgpa: number | null;
+}
+
+export interface ResumeExperienceEntry {
+  role: string;
+  organization: string | null;
+  duration: string | null;
+  highlights: string[];
+}
+
+export interface ResumeProjectEntry {
+  title: string;
+  technologies: string[];
+  description: string | null;
+}
+
+export interface StructuredResumeData {
+  name: string | null;
+  education: ResumeEducationEntry[];
+  graduationYear: number | null;
+  skills: string[];
+  experience: ResumeExperienceEntry[];
+  projects: ResumeProjectEntry[];
+  technologies: string[];
+  warnings: string[];
+}
+
+export interface ResumeSummary {
+  id: string;
+  userId: string;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  parseStatus: ResumeParseStatus;
+  parseError: string | null;
+  extractedText: string | null;
+  parsedSkills: string[];
+  parsedData: StructuredResumeData | null;
+  reviewedData: StructuredResumeData | null;
+  isReviewed: boolean;
+  isPrimary: boolean;
+  parsedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UpdateResumeReviewRequest {
+  title?: string;
+  isPrimary?: boolean;
+  reviewedData?: StructuredResumeData;
+  syncToProfile?: boolean;
+}
+
 export interface CompanySummary {
   id: string;
   name: string;

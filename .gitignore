@@ -27,6 +27,7 @@ yarn-error.log*
 pids/
 *.pid
 *.seed
+server/.storage/
 
 # Testing & coverage
 coverage/
