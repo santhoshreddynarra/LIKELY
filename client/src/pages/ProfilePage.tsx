@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { OpportunityType, WorkMode } from "@likely/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, Save } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/layout/Navbar";
@@ -49,6 +50,7 @@ function isValidOptionalUrl(value: string): boolean {
 
 export function ProfilePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, profile, preference, setAccountCache } = useAuth();
   const { notify } = useToast();
 
@@ -182,6 +184,9 @@ export function ProfilePage() {
         onboardingCompleted: true
       });
       setAccountCache(updated);
+      void queryClient.invalidateQueries({ queryKey: ["recommended-matches"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
+      void queryClient.invalidateQueries({ queryKey: ["job-detail"] });
       notify({
         title: "Profile updated",
         description: "Your academic details and preferences have been saved.",

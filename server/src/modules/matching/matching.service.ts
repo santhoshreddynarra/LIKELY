@@ -210,7 +210,19 @@ export async function ensureMatchesForJobs(
   }
 
   if (toPersist.length > 0) {
+    const liveJobs = new Set(
+      (
+        await prisma.job.findMany({
+          where: { id: { in: toPersist.map((item) => item.jobId) } },
+          select: { id: true }
+        })
+      ).map((j) => j.id)
+    );
+
     for (const item of toPersist) {
+      if (!liveJobs.has(item.jobId)) {
+        continue;
+      }
       const { computed } = item;
       try {
         const persisted = await prisma.jobMatch.upsert({

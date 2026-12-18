@@ -112,6 +112,9 @@ export function ResumesPage() {
     mutationFn: (formData: FormData) => uploadResumeFile(formData),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+      void queryClient.invalidateQueries({ queryKey: ["recommended-matches"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
+      void queryClient.invalidateQueries({ queryKey: ["job-detail"] });
       setSelectedFile(null);
       setUploadTitle("");
       setUploadAsPrimary(false);
@@ -152,6 +155,9 @@ export function ResumesPage() {
     }) => updateResumeReview(id, payload),
     onSuccess: async (updated) => {
       void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+      void queryClient.invalidateQueries({ queryKey: ["recommended-matches"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
+      void queryClient.invalidateQueries({ queryKey: ["job-detail"] });
       if (syncToProfile) {
         await refreshAccount();
       }
@@ -182,6 +188,9 @@ export function ResumesPage() {
     mutationFn: (id: string) => updateResumeReview(id, { isPrimary: true }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+      void queryClient.invalidateQueries({ queryKey: ["recommended-matches"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
+      void queryClient.invalidateQueries({ queryKey: ["job-detail"] });
       notify({ title: "Primary resume updated", variant: "info" });
     }
   });
@@ -190,6 +199,9 @@ export function ResumesPage() {
     mutationFn: (id: string) => deleteResumeFile(id),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+      void queryClient.invalidateQueries({ queryKey: ["recommended-matches"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
+      void queryClient.invalidateQueries({ queryKey: ["job-detail"] });
       if (activeResumeId === res.id) {
         setActiveResumeId(null);
       }

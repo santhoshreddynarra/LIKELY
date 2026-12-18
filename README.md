@@ -147,6 +147,13 @@ Configure private resume storage in `.env`:
 
 Students can upload multiple resume versions, review and edit extracted structured JSON, sync skills/education to their profile, securely download originals via `/api/v1/resumes/:id/download`, or delete versions at `/resumes`.
 
+### 9. Intelligent Job Matching & Caching (Phase 6)
+
+Likely evaluates opportunities with two separate layers without invoking LLMs on page loads:
+- **Hard Eligibility (`ELIGIBLE`, `POSSIBLY_ELIGIBLE`, `INELIGIBLE`, `UNKNOWN`):** Checks graduation year, degree, branch, minimum CGPA, active backlogs, stated prior experience requirements, and explicit restrictions/deadlines. Any explicit violation marks the role `INELIGIBLE`, and missing fields remain `UNKNOWN`.
+- **Transparent Relevance Score (`0–100`):** Combines Skill Match (`40%`), Education & Eligibility Fit (`30%`), Role Relevance (`20%`), and Location/Work-Mode Preference (`10%`) alongside offline deterministic semantic embeddings and skill-cluster similarity.
+- **PostgreSQL Caching & Auto-Recalculation:** Results are cached in `JobMatch` with student and job SHA-256 snapshot hashes and recalculated automatically whenever profile preferences, resumes, or ingested jobs change (`/api/v1/matches/recommended`, `/api/v1/matches/jobs/:identifier`, `/api/v1/matches/recalculate`).
+
 ---
 
 ## Testing & Verification

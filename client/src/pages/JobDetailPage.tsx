@@ -27,8 +27,14 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { useToast } from "@/components/ui/Toast";
 import { useOptionalAuth } from "@/features/auth/AuthContext";
+import { MatchBreakdownPanel } from "@/features/matching/MatchBreakdownPanel";
 import { OpportunityDetailModal } from "@/features/opportunities/OpportunityDetailModal";
-import { fetchJobByIdentifier, saveJob, unsaveJob } from "@/lib/api";
+import {
+  fetchJobByIdentifier,
+  recalculateMatches,
+  saveJob,
+  unsaveJob
+} from "@/lib/api";
 import { cn } from "@/lib/cn";
 import {
   formatCompensation,
@@ -74,6 +80,20 @@ export function JobDetailPage() {
       notify({
         title: res.saved ? "Saved opportunity" : "Removed from saved",
         variant: "info"
+      });
+    }
+  });
+
+  const recalculateMutation = useMutation({
+    mutationFn: (jobId: string) => recalculateMatches([jobId]),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["job-detail", identifier] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
+      void queryClient.invalidateQueries({ queryKey: ["recommended-matches"] });
+      notify({
+        title: "Match recalculated",
+        description: "Updated eligibility & score from your latest profile and resume.",
+        variant: "success"
       });
     }
   });
@@ -256,23 +276,33 @@ export function JobDetailPage() {
                   </CardContent>
                 </Card>
 
-                {/* AI Match Score Placeholder */}
-                <Card className="border-accent-border bg-accent-soft/40">
-                  <CardHeader>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-accent" />
-                        <CardTitle>Resume Match Score</CardTitle>
+                {/* Eligibility & Resume Match Breakdown */}
+                {isAuthenticated && job.match ? (
+                  <MatchBreakdownPanel
+                    match={job.match}
+                    onRecalculate={() => recalculateMutation.mutate(job.id)}
+                    isRecalculating={recalculateMutation.isPending}
+                  />
+                ) : auth?.isLoading ? (
+                  <LoadingState label="Evaluating eligibility & match..." />
+                ) : (
+                  <Card className="border-accent-border bg-accent-soft/40">
+                    <CardHeader>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="h-4 w-4 text-accent" />
+                          <CardTitle>Eligibility &amp; Match Breakdown</CardTitle>
+                        </div>
+                        <Badge variant="accent">Sign in required</Badge>
                       </div>
-                      <Badge variant="accent">Coming in AI Phase</Badge>
-                    </div>
-                    <CardDescription>
-                      Personalized resume-to-JD alignment and missing skill gaps
-                      will appear here once AI matching is enabled in Phase 5.
-                      Likely never fabricates match percentages.
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
+                      <CardDescription>
+                        Sign in and complete your profile or upload a resume to evaluate
+                        hard eligibility rules (batch, degree, branch, CGPA, backlogs)
+                        and transparent 40/30/20/10 relevance scoring.
+                      </CardDescription>
+                    </CardHeader>
+                  </Card>
+                )}
               </div>
 
               {/* Specifications & Eligibility */}

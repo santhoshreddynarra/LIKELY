@@ -1,16 +1,22 @@
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
+  EligibilityStatus,
   HealthCheckPayload,
   JobListQuery,
+  JobMatchSummary,
   JobSummary,
   LoginRequest,
+  OpportunityType,
+  RecalculateMatchesResponse,
+  RecommendedMatchesResponse,
   RegisterRequest,
   ResumeSummary,
   SavedJobSummary,
   StudentAccountPayload,
   UpdateProfileAndOnboardingRequest,
-  UpdateResumeReviewRequest
+  UpdateResumeReviewRequest,
+  WorkMode
 } from "@likely/shared";
 import axios, { AxiosError } from "axios";
 
@@ -181,4 +187,36 @@ export async function deleteResumeFile(
 
 export function getResumeDownloadUrl(id: string): string {
   return `${baseURL}/v1/resumes/${encodeURIComponent(id)}/download`;
+}
+
+export async function fetchRecommendedMatches(params?: {
+  page?: number;
+  limit?: number;
+  eligibility?: EligibilityStatus;
+  includeIneligible?: boolean;
+  opportunityType?: OpportunityType;
+  workMode?: WorkMode;
+}): Promise<ApiSuccessResponse<RecommendedMatchesResponse>> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<RecommendedMatchesResponse>
+  >("/v1/matches/recommended", { params });
+  return response.data;
+}
+
+export async function fetchJobMatch(
+  identifier: string
+): Promise<{ job: JobSummary; match: JobMatchSummary }> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<{ job: JobSummary; match: JobMatchSummary }>
+  >(`/v1/matches/jobs/${encodeURIComponent(identifier)}`);
+  return response.data.data;
+}
+
+export async function recalculateMatches(
+  jobIds?: string[]
+): Promise<RecalculateMatchesResponse> {
+  const response = await apiClient.post<
+    ApiSuccessResponse<RecalculateMatchesResponse>
+  >("/v1/matches/recalculate", jobIds ? { jobIds } : {});
+  return response.data.data;
 }

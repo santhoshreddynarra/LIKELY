@@ -11,7 +11,9 @@ import {
   GraduationCap,
   LogOut,
   MapPin,
-  SlidersHorizontal
+  RefreshCw,
+  SlidersHorizontal,
+  Sparkles
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/layout/Navbar";
@@ -31,9 +33,10 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { OpportunityCard } from "@/features/opportunities/OpportunityCard";
 import { OpportunityDetailModal } from "@/features/opportunities/OpportunityDetailModal";
 import {
-  fetchJobs,
+  fetchRecommendedMatches,
   fetchResumes,
   fetchSavedJobs,
+  recalculateMatches,
   saveJob,
   unsaveJob
 } from "@/lib/api";
@@ -44,11 +47,29 @@ export function DashboardPage() {
   const { notify } = useToast();
   const queryClient = useQueryClient();
   const [inspectedJob, setInspectedJob] = useState<JobSummary | null>(null);
+  const [includeIneligible, setIncludeIneligible] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const jobsQuery = useQuery({
-    queryKey: ["dashboard-jobs"],
-    queryFn: () => fetchJobs({ limit: 4 })
+  const recommendedQuery = useQuery({
+    queryKey: ["recommended-matches", includeIneligible],
+    queryFn: () =>
+      fetchRecommendedMatches({
+        limit: 4,
+        includeIneligible
+      })
+  });
+
+  const recalculateMutation = useMutation({
+    mutationFn: () => recalculateMatches(),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ["recommended-matches"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
+      notify({
+        title: "Matches recalculated",
+        description: `Updated ${res.recalculatedCount} matches (${res.eligibleCount} eligible).`,
+        variant: "success"
+      });
+    }
   });
 
   const savedJobsQuery = useQuery({
@@ -66,7 +87,7 @@ export function DashboardPage() {
       job.isSaved ? unsaveJob(job.id) : saveJob(job.id),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ["saved-jobs"] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard-jobs"] });
+      void queryClient.invalidateQueries({ queryKey: ["recommended-matches"] });
       void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
       notify({
         title: res.saved ? "Saved opportunity" : "Removed from saved",
@@ -136,8 +157,8 @@ export function DashboardPage() {
               Welcome back, {firstName}
             </h1>
             <p className="mt-1 text-sm text-ink-secondary">
-              Your academic background and role preferences are saved and ready
-              for upcoming eligibility matching.
+              Your academic background, primary resume, and preferences power
+              transparent eligibility &amp; match scoring.
             </p>
           </div>
 
@@ -387,37 +408,89 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        {/* Live Discovery Feed Skeleton Section */}
+        {/* Recommended Jobs Dashboard Section */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <h2 className="font-display text-xl font-bold text-ink">
-                Recent Opportunities
-              </h2>
-              <p className="text-sm text-ink-secondary">
-                Preview roles currently in PostgreSQL while full personalized
-                scoring is prepared in the next phase.
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles className="h-4 w-4 text-accent" />
+                <h2 className="font-display text-xl font-bold text-ink">
+                  Recommended Opportunities
+                </h2>
+                {recommendedQuery.data?.data.summary ? (
+                  <Badge variant="accent">
+                    {recommendedQuery.data.data.summary.primaryResumeTitle
+                      ? `Resume: ${recommendedQuery.data.data.summary.primaryResumeTitle}`
+                      : "Profile-only match"}
+                  </Badge>
+                ) : null}
+              </div>
+              <p className="mt-1 text-sm text-ink-secondary">
+                Ranked by hard eligibility status first, then 40/30/20/10 relevance
+                scoring across skills, education, role, and location.
               </p>
+
+              {recommendedQuery.data?.data.summary ? (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <Badge variant="success">
+                    {recommendedQuery.data.data.summary.eligibleCount} Eligible
+                  </Badge>
+                  <Badge variant="warning">
+                    {recommendedQuery.data.data.summary.possiblyEligibleCount}{" "}
+                    Possibly eligible
+                  </Badge>
+                  <Badge variant="neutral">
+                    {recommendedQuery.data.data.summary.unknownCount} Unknown
+                  </Badge>
+                  <Badge variant="danger">
+                    {recommendedQuery.data.data.summary.ineligibleCount}{" "}
+                    Ineligible
+                  </Badge>
+                </div>
+              ) : null}
             </div>
-            <Link to="/jobs">
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink-secondary">
+                <input
+                  type="checkbox"
+                  checked={includeIneligible}
+                  onChange={(e) => setIncludeIneligible(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-accent"
+                />
+                <span>Include ineligible</span>
+              </label>
+
               <Button
                 variant="outline"
                 size="sm"
-                leftIcon={<Compass className="h-3.5 w-3.5" />}
+                isLoading={recalculateMutation.isPending}
+                onClick={() => recalculateMutation.mutate()}
+                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
               >
-                Open Discovery Feed
+                Recalculate
               </Button>
-            </Link>
+
+              <Link to="/jobs?sort=relevance">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Compass className="h-3.5 w-3.5" />}
+                >
+                  Open Discovery Feed
+                </Button>
+              </Link>
+            </div>
           </div>
 
-          {jobsQuery.isLoading ? (
+          {recommendedQuery.isLoading ? (
             <div className="grid gap-4 md:grid-cols-2">
               <JobCardSkeleton />
               <JobCardSkeleton />
             </div>
-          ) : jobsQuery.data?.data?.length ? (
+          ) : recommendedQuery.data?.data.jobs?.length ? (
             <div className="grid gap-4 md:grid-cols-2">
-              {jobsQuery.data.data.map((job) => (
+              {recommendedQuery.data.data.jobs.map((job) => (
                 <OpportunityCard
                   key={job.id}
                   job={job}
@@ -429,8 +502,15 @@ export function DashboardPage() {
             </div>
           ) : (
             <EmptyState
-              title="No active roles seeded yet"
-              description="Opportunities added via ingestion or seeding will appear here."
+              title="No matching opportunities yet"
+              description="Adjust your eligibility filter, complete skipped academic fields, or browse the full discovery feed."
+              action={
+                <Link to="/jobs">
+                  <Button variant="outline" size="sm">
+                    Browse all roles
+                  </Button>
+                </Link>
+              }
             />
           )}
         </section>

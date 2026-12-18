@@ -12,6 +12,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/Card";
+import { EligibilityBadge } from "@/features/matching/EligibilityBadge";
 import { cn } from "@/lib/cn";
 import {
   formatCompensation,
@@ -42,6 +43,7 @@ export function OpportunityCard({
 }: OpportunityCardProps) {
   const isInternship = job.opportunityType === "INTERNSHIP";
   const resolvedDetailHref = detailHref ?? `/jobs/${job.slug}`;
+  const match = job.match ?? null;
 
   return (
     <Card interactive className="flex flex-col justify-between">
@@ -122,11 +124,34 @@ export function OpportunityCard({
                 </span>
               </span>
 
-              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
-                <Sparkles className="h-3 w-3 text-accent" />
-                AI Match: Coming in Phase 5
-              </span>
+              {match ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <EligibilityBadge status={match.eligibilityStatus} />
+                  <span className="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
+                    <Sparkles className="h-3 w-3" />
+                    {match.overallScore}% match
+                  </span>
+                </div>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                  <Sparkles className="h-3 w-3 text-accent" />
+                  Sign in for personalized match
+                </span>
+              )}
             </div>
+
+            {match ? (
+              <p className="mt-1.5 text-[11px] text-ink-secondary">
+                {match.eligibilityStatus === "INELIGIBLE" &&
+                match.explanation.gaps[0]
+                  ? match.explanation.gaps[0]
+                  : match.missingRequiredSkills.length > 0
+                    ? `Matched ${match.matchedSkills.length} · Missing required: ${match.missingRequiredSkills.slice(0, 3).join(", ")}`
+                    : match.matchedSkills.length > 0
+                      ? `Matched skills: ${match.matchedSkills.slice(0, 3).join(", ")}`
+                      : match.explanation.eligibilitySummary}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -182,7 +207,7 @@ export function OpportunityCard({
                 variant="primary"
                 rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
               >
-                Apply
+                Official Apply
               </Button>
             </a>
           )}

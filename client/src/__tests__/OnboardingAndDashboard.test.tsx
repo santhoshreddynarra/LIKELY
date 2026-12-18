@@ -71,7 +71,25 @@ vi.mock("@/lib/api", async () => {
       meta: { page: 1, limit: 4, total: 0, totalPages: 1 }
     }),
     fetchSavedJobs: vi.fn().mockResolvedValue([]),
-    fetchResumes: vi.fn().mockResolvedValue([])
+    fetchResumes: vi.fn().mockResolvedValue([]),
+    fetchRecommendedMatches: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        jobs: [],
+        summary: {
+          totalActiveJobs: 0,
+          eligibleCount: 0,
+          possiblyEligibleCount: 0,
+          ineligibleCount: 0,
+          unknownCount: 0,
+          cacheHits: 0,
+          recalculated: 0,
+          primaryResumeId: null,
+          primaryResumeTitle: null
+        }
+      },
+      meta: { page: 1, limit: 4, total: 0, totalPages: 1 }
+    })
   };
 });
 

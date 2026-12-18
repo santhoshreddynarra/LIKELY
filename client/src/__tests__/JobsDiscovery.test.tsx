@@ -135,7 +135,9 @@ describe("Phase 4 Job Discovery & Job Detail Pages", () => {
       await screen.findByText(/Campus Engineering Trainee/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/Backend Python Intern/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/AI Match: Coming in Phase 5/i)).toHaveLength(2);
+    expect(
+      screen.getAllByText(/Sign in for personalized match/i)
+    ).toHaveLength(2);
     expect(screen.getAllByText(/Not specified/i).length).toBeGreaterThanOrEqual(3);
 
     // Relevance toggle triggers fetchJobs with sort="relevance"
@@ -197,7 +199,9 @@ describe("Phase 4 Job Discovery & Job Detail Pages", () => {
     expect(
       await screen.findByRole("heading", { name: /Campus Engineering Trainee/i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/Coming in AI Phase/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Eligibility & Match Breakdown/i)
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Apply on Official Site/i })
     ).toHaveAttribute("href", "https://example.invalid/apply/trainee");
