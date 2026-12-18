@@ -8,12 +8,52 @@ import {
 } from "../services/authToken";
 import { UnauthorizedError } from "../utils/appError";
 
+const authUserSelect = {
+  id: true,
+  email: true,
+  fullName: true,
+  role: true,
+  isEmailVerified: true,
+  onboardingCompleted: true,
+  onboardingStep: true,
+  onboardingCompletedAt: true,
+  createdAt: true,
+  updatedAt: true
+} as const;
+
 export function getAuthUser(res: Response): AuthUser {
   const authUser = res.locals.authUser as AuthUser | undefined;
   if (!authUser) {
     throw new UnauthorizedError("Authentication required");
   }
   return authUser;
+}
+
+export function getOptionalAuthUser(res: Response): AuthUser | null {
+  return (res.locals.authUser as AuthUser | undefined) ?? null;
+}
+
+async function resolveSessionUser(token: string): Promise<AuthUser | null> {
+  const claims = verifySessionToken(token);
+  const prisma = getPrismaClient();
+
+  const user = await prisma.user.findUnique({
+    where: { id: claims.sub },
+    select: authUserSelect
+  });
+
+  if (!user) {
+    return null;
+  }
+
+  return {
+    ...user,
+    onboardingCompletedAt: user.onboardingCompletedAt
+      ? user.onboardingCompletedAt.toISOString()
+      : null,
+    createdAt: user.createdAt.toISOString(),
+    updatedAt: user.updatedAt.toISOString()
+  };
 }
 
 export async function requireAuth(
@@ -32,25 +72,7 @@ export async function requireAuth(
       );
     }
 
-    const claims = verifySessionToken(token);
-    const prisma = getPrismaClient();
-
-    const user = await prisma.user.findUnique({
-      where: { id: claims.sub },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        role: true,
-        isEmailVerified: true,
-        onboardingCompleted: true,
-        onboardingStep: true,
-        onboardingCompletedAt: true,
-        createdAt: true,
-        updatedAt: true
-      }
-    });
-
+    const user = await resolveSessionUser(token);
     if (!user) {
       clearSessionCookie(res);
       throw new UnauthorizedError(
@@ -59,18 +81,30 @@ export async function requireAuth(
       );
     }
 
-    const serializedUser: AuthUser = {
-      ...user,
-      onboardingCompletedAt: user.onboardingCompletedAt
-        ? user.onboardingCompletedAt.toISOString()
-        : null,
-      createdAt: user.createdAt.toISOString(),
-      updatedAt: user.updatedAt.toISOString()
-    };
-
-    res.locals.authUser = serializedUser;
+    res.locals.authUser = user;
     next();
   } catch (err) {
     next(err);
   }
+}
+
+export async function optionalAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const env = getEnv();
+    const token = req.cookies?.[env.AUTH_COOKIE_NAME] as string | undefined;
+
+    if (token) {
+      const user = await resolveSessionUser(token);
+      if (user) {
+        res.locals.authUser = user;
+      }
+    }
+  } catch {
+    // Public routes continue unauthenticated if cookie is expired or invalid
+  }
+  next();
 }

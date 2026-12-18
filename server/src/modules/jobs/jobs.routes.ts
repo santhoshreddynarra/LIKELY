@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { optionalAuth } from "../../middleware/auth";
 import { validateRequest } from "../../middleware/validate";
 import {
   getJobByIdController,
@@ -11,6 +12,8 @@ import {
 
 export function createJobsRouter(): Router {
   const router = Router();
+
+  router.use(optionalAuth);
 
   router.get(
     "/",

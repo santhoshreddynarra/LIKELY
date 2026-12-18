@@ -6,6 +6,7 @@ import type { HealthCheckDeps } from "./health/health.service";
 import { createIngestionRouter } from "./ingestion/ingestion.routes";
 import { createJobsRouter } from "./jobs/jobs.routes";
 import { createProfileRouter } from "./profile/profile.routes";
+import { createSavedJobsRouter } from "./saved-jobs/savedJobs.routes";
 
 export function createV1Router(options?: {
   healthDeps?: HealthCheckDeps;
@@ -23,6 +24,7 @@ export function createV1Router(options?: {
         auth: "/api/v1/auth",
         profile: "/api/v1/profile",
         jobs: "/api/v1/jobs",
+        savedJobs: "/api/v1/saved-jobs",
         ingestion: "/api/v1/ingestion"
       }
     });
@@ -32,6 +34,7 @@ export function createV1Router(options?: {
   router.use("/auth", createAuthRouter());
   router.use("/profile", createProfileRouter());
   router.use("/jobs", createJobsRouter());
+  router.use("/saved-jobs", createSavedJobsRouter());
   router.use("/ingestion", createIngestionRouter());
 
   return router;
