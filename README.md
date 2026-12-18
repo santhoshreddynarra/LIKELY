@@ -163,6 +163,13 @@ When newly ingested jobs arrive, the Redis + BullMQ worker (`likely-notification
 4. Prevents duplicates (`Notification.dedupeKey`) and enforces anti-spam rate limits (`maxAlertsPerDay`, hourly burst guard, and BullMQ worker rate limiting) with automatic retries on transient errors.
 5. Dispatches over authenticated **Socket.IO** rooms (`user:<userId>`), **Email** (`SMTP_*` via `nodemailer`), and **explicit opt-in Telegram** (`TELEGRAM_BOT_TOKEN`), storing notification & channel delivery history in PostgreSQL (`/alerts`).
 
+### 11. Assisted Applications & Tracker (Phase 8)
+
+Students prepare, review, and track applications at `/applications` (never auto-submitted; students always review and perform final submission):
+- **Resume Version Recommendation:** Evaluates all uploaded resumes via the Phase 6 matching engine and selects the strongest match, while allowing manual version switching.
+- **Supported Portal Question Extraction & Safe Autofill:** Extracts questions from Greenhouse public Job Board APIs, Lever public schemas, and unauthenticated public forms—strictly aborting without bypass whenever CAPTCHAs, login walls, or `401/403` restrictions appear—and allows pasting custom portal questions.
+- **Fact-Grounded Drafts & Tracker:** Drafts concise answers exclusively from verified profile/resume facts (all defaulting to `approved: false`), supports inline editing, approval, clipboard copy, manual portal launch logging, and full audit history across all 8 statuses (`Interested`, `Saved`, `Applied`, `Online assessment`, `Interview`, `Selected`, `Rejected`, `Withdrawn`).
+
 ---
 
 ## Testing & Verification

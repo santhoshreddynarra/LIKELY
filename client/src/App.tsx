@@ -8,6 +8,7 @@ import {
 } from "@/features/auth/ProtectedRoute";
 import { NotificationsRealtimeBridge } from "@/features/alerts/NotificationsRealtimeBridge";
 import { AlertsPage } from "@/pages/AlertsPage";
+import { ApplicationsPage } from "@/pages/ApplicationsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { JobDetailPage } from "@/pages/JobDetailPage";
 import { JobsPage } from "@/pages/JobsPage";
@@ -95,6 +96,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <AlertsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/applications"
+                element={
+                  <ProtectedRoute>
+                    <ApplicationsPage />
                   </ProtectedRoute>
                 }
               />

@@ -12,6 +12,7 @@
   - `GET /api/v1/resumes`, `POST /api/v1/resumes` (multipart `file` `.pdf`/`.docx`, optional `title`, `isPrimary`), `GET /api/v1/resumes/:id`, `PATCH /api/v1/resumes/:id`, `GET /api/v1/resumes/:id/download`, `DELETE /api/v1/resumes/:id` (owner-scoped, session-authenticated)
   - `GET /api/v1/matches/recommended` (`limit`, `page`, `eligibility`, `includeIneligible`, `opportunityType`, `workMode`), `GET /api/v1/matches/jobs/:identifier`, `POST /api/v1/matches/recalculate` (session-authenticated, backed by PostgreSQL `JobMatch` cache)
   - `GET /api/v1/alerts/notifications` (`page`, `limit`, `unreadOnly`), `PATCH /api/v1/alerts/notifications/:id/read`, `POST /api/v1/alerts/notifications/read-all`, `GET/PATCH /api/v1/alerts/preferences`, `GET/POST/PATCH/DELETE /api/v1/alerts/saved-searches` (session-authenticated)
+  - `GET /api/v1/applications` (`status`), `POST /api/v1/applications/prepare`, `GET/PATCH/DELETE /api/v1/applications/:id`, `PATCH /api/v1/applications/:id/answers`, `POST /api/v1/applications/:id/questions` (owner-scoped, session-authenticated; enforces manual confirmation before `APPLIED`)
   - `GET /api/v1/ingestion/sources`, `GET /api/v1/ingestion/runs`
   - `POST /api/v1/ingestion/sources/sync`, `POST /api/v1/ingestion/ingest` (service-token protected via `X-Ingestion-Token`)
 

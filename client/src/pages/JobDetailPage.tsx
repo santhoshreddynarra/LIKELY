@@ -31,6 +31,7 @@ import { MatchBreakdownPanel } from "@/features/matching/MatchBreakdownPanel";
 import { OpportunityDetailModal } from "@/features/opportunities/OpportunityDetailModal";
 import {
   fetchJobByIdentifier,
+  prepareApplication,
   recalculateMatches,
   saveJob,
   unsaveJob
@@ -97,6 +98,29 @@ export function JobDetailPage() {
       });
     }
   });
+
+  const prepareMutation = useMutation({
+    mutationFn: (jobId: string) =>
+      prepareApplication({ jobId, initialStatus: "INTERESTED" }),
+    onSuccess: (prepared) => {
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      navigate(`/applications?selected=${encodeURIComponent(prepared.id)}`);
+    }
+  });
+
+  const handlePrepareApplication = () => {
+    if (!job) return;
+    if (!isAuthenticated) {
+      notify({
+        title: "Sign in to prepare application",
+        description: "Sign in to draft answers and track applications.",
+        variant: "info"
+      });
+      navigate("/login");
+      return;
+    }
+    prepareMutation.mutate(job.id);
+  };
 
   const handleToggleSave = () => {
     if (!isAuthenticated) {
@@ -222,6 +246,16 @@ export function JobDetailPage() {
 
                     <Button
                       variant="secondary"
+                      size="md"
+                      isLoading={prepareMutation.isPending}
+                      onClick={handlePrepareApplication}
+                      leftIcon={<Sparkles className="h-4 w-4 text-accent" />}
+                    >
+                      Prepare Assisted Application
+                    </Button>
+
+                    <Button
+                      variant="outline"
                       size="md"
                       onClick={() => setChecklistOpen(true)}
                       leftIcon={<CheckCircle2 className="h-4 w-4 text-accent" />}

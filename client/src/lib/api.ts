@@ -1,6 +1,10 @@
 import type {
+  AddCustomQuestionRequest,
   ApiErrorResponse,
   ApiSuccessResponse,
+  ApplicationListResponse,
+  ApplicationStatus,
+  ApplicationSummary,
   CreateSavedSearchRequest,
   EligibilityStatus,
   HealthCheckPayload,
@@ -11,6 +15,7 @@ import type {
   NotificationListResponse,
   NotificationSummary,
   OpportunityType,
+  PrepareApplicationRequest,
   RecalculateMatchesResponse,
   RecommendedMatchesResponse,
   RegisterRequest,
@@ -19,6 +24,8 @@ import type {
   SavedSearchSummary,
   StudentAccountPayload,
   UpdateAlertPreferencesRequest,
+  UpdateApplicationAnswersRequest,
+  UpdateApplicationRequest,
   UpdateProfileAndOnboardingRequest,
   UpdateResumeReviewRequest,
   UpdateSavedSearchRequest,
@@ -306,5 +313,73 @@ export async function deleteSavedSearch(
   const response = await apiClient.delete<
     ApiSuccessResponse<{ id: string; deleted: true }>
   >(`/v1/alerts/saved-searches/${encodeURIComponent(id)}`);
+  return response.data.data;
+}
+
+export async function fetchApplications(
+  status?: ApplicationStatus
+): Promise<ApplicationListResponse> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<ApplicationListResponse>
+  >("/v1/applications", {
+    params: status ? { status } : undefined
+  });
+  return response.data.data;
+}
+
+export async function prepareApplication(
+  payload: PrepareApplicationRequest
+): Promise<ApplicationSummary> {
+  const response = await apiClient.post<
+    ApiSuccessResponse<ApplicationSummary>
+  >("/v1/applications/prepare", payload);
+  return response.data.data;
+}
+
+export async function fetchApplicationById(
+  id: string
+): Promise<ApplicationSummary> {
+  const response = await apiClient.get<ApiSuccessResponse<ApplicationSummary>>(
+    `/v1/applications/${encodeURIComponent(id)}`
+  );
+  return response.data.data;
+}
+
+export async function updateApplication(
+  id: string,
+  payload: UpdateApplicationRequest
+): Promise<ApplicationSummary> {
+  const response = await apiClient.patch<
+    ApiSuccessResponse<ApplicationSummary>
+  >(`/v1/applications/${encodeURIComponent(id)}`, payload);
+  return response.data.data;
+}
+
+export async function updateApplicationAnswers(
+  id: string,
+  payload: UpdateApplicationAnswersRequest
+): Promise<ApplicationSummary> {
+  const response = await apiClient.patch<
+    ApiSuccessResponse<ApplicationSummary>
+  >(`/v1/applications/${encodeURIComponent(id)}/answers`, payload);
+  return response.data.data;
+}
+
+export async function addCustomApplicationQuestion(
+  id: string,
+  payload: AddCustomQuestionRequest
+): Promise<ApplicationSummary> {
+  const response = await apiClient.post<
+    ApiSuccessResponse<ApplicationSummary>
+  >(`/v1/applications/${encodeURIComponent(id)}/questions`, payload);
+  return response.data.data;
+}
+
+export async function deleteApplication(
+  id: string
+): Promise<{ id: string; deleted: true }> {
+  const response = await apiClient.delete<
+    ApiSuccessResponse<{ id: string; deleted: true }>
+  >(`/v1/applications/${encodeURIComponent(id)}`);
   return response.data.data;
 }

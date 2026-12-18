@@ -26,6 +26,7 @@ export function Navbar({
   const isDashboard = location.pathname.startsWith("/dashboard");
   const isResumes = location.pathname.startsWith("/resumes");
   const isAlerts = location.pathname.startsWith("/alerts");
+  const isApplications = location.pathname.startsWith("/applications");
   const isAuthenticated = Boolean(auth?.isAuthenticated && auth.user);
 
   const notificationsQuery = useQuery({
@@ -126,6 +127,16 @@ export function Navbar({
                 }
               >
                 Alerts
+              </Link>
+              <Link
+                to="/applications"
+                className={
+                  isApplications
+                    ? "text-accent font-semibold"
+                    : "hover:text-ink transition-colors"
+                }
+              >
+                Applications
               </Link>
             </>
           ) : null}
@@ -260,6 +271,13 @@ export function Navbar({
                   className="py-1 hover:text-ink"
                 >
                   Alerts {unreadCount > 0 ? `(${unreadCount})` : ""}
+                </Link>
+                <Link
+                  to="/applications"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-1 hover:text-ink"
+                >
+                  Applications
                 </Link>
                 <Link
                   to="/profile"

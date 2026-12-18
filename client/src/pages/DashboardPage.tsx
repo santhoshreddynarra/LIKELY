@@ -169,6 +169,11 @@ export function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link to="/applications">
+              <Button variant="secondary" size="md">
+                Application Tracker
+              </Button>
+            </Link>
             <Link to="/profile">
               <Button
                 variant="outline"
