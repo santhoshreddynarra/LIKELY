@@ -154,6 +154,107 @@ export interface JobSummary {
   isSaved?: boolean;
   company: CompanySummary;
   skills: JobSkillSummary[];
+  match?: JobMatchSummary | null;
+}
+
+export type EligibilityStatus =
+  | "ELIGIBLE"
+  | "POSSIBLY_ELIGIBLE"
+  | "INELIGIBLE"
+  | "UNKNOWN";
+
+export type HardCheckStatus = "MET" | "FAILED" | "UNKNOWN";
+
+export type HardEligibilityCriterion =
+  | "GRADUATION_YEAR"
+  | "DEGREE"
+  | "BRANCH"
+  | "MIN_CGPA"
+  | "ACTIVE_BACKLOGS"
+  | "EXPERIENCE"
+  | "RESTRICTIONS";
+
+export interface HardEligibilityCheck {
+  criterion: HardEligibilityCriterion;
+  label: string;
+  status: HardCheckStatus;
+  statedOnJob: boolean;
+  requiredValue: string;
+  studentValue: string;
+  detail: string;
+}
+
+export interface ScoreComponentBreakdown {
+  key:
+    | "skills"
+    | "educationEligibility"
+    | "roleRelevance"
+    | "locationWorkMode";
+  label: string;
+  weightPercent: number;
+  weightedScore: number;
+  rawScorePercent: number;
+  summary: string;
+}
+
+export interface MatchExplanation {
+  eligibilitySummary: string;
+  hardChecks: HardEligibilityCheck[];
+  components: ScoreComponentBreakdown[];
+  matchedPreferredSkills: string[];
+  relatedSkills: Array<{ requiredSkill: string; matchedVia: string }>;
+  semanticSimilarity: number;
+  highlights: string[];
+  gaps: string[];
+  studentSourcesUsed: {
+    hasProfile: boolean;
+    primaryResumeId: string | null;
+    primaryResumeTitle: string | null;
+  };
+}
+
+export interface JobMatchSummary {
+  jobId: string;
+  userId: string;
+  resumeId: string | null;
+  eligibilityStatus: EligibilityStatus;
+  overallScore: number;
+  skillScore: number;
+  educationScore: number;
+  roleScore: number;
+  locationScore: number;
+  matchedSkills: string[];
+  missingRequiredSkills: string[];
+  preferredSkills: string[];
+  explanation: MatchExplanation;
+  isCached: boolean;
+  computedAt: string;
+}
+
+export interface RecommendedMatchesSummary {
+  totalActiveJobs: number;
+  eligibleCount: number;
+  possiblyEligibleCount: number;
+  ineligibleCount: number;
+  unknownCount: number;
+  cacheHits: number;
+  recalculated: number;
+  primaryResumeId: string | null;
+  primaryResumeTitle: string | null;
+}
+
+export interface RecommendedMatchesResponse {
+  jobs: JobSummary[];
+  summary: RecommendedMatchesSummary;
+}
+
+export interface RecalculateMatchesResponse {
+  recalculatedCount: number;
+  eligibleCount: number;
+  possiblyEligibleCount: number;
+  ineligibleCount: number;
+  unknownCount: number;
+  computedAt: string;
 }
 
 export type JobSortOption = "recent" | "relevance";

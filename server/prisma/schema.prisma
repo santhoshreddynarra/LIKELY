@@ -87,6 +87,13 @@ enum ResumeParseStatus {
   FAILED
 }
 
+enum EligibilityStatus {
+  ELIGIBLE
+  POSSIBLY_ELIGIBLE
+  INELIGIBLE
+  UNKNOWN
+}
+
 model User {
   id                    String    @id @default(cuid())
   email                 String    @unique
@@ -106,6 +113,7 @@ model User {
   applications  Application[]
   notifications Notification[]
   preference    UserPreference?
+  jobMatches    JobMatch[]
 }
 
 model StudentProfile {
@@ -156,6 +164,7 @@ model Resume {
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   applications Application[]
+  jobMatches   JobMatch[]
 
   @@index([userId, isPrimary])
   @@index([userId, createdAt(sort: Desc)])
@@ -243,6 +252,7 @@ model Job {
   applications  Application[]
   notifications Notification[]
   history       JobHistory[]
+  matches       JobMatch[]
 
   @@unique([sourceId, externalId])
   @@index([status, opportunityType, workMode])
@@ -375,4 +385,34 @@ model JobHistory {
   job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@index([jobId, createdAt])
+}
+
+model JobMatch {
+  id                    String            @id @default(cuid())
+  userId                String
+  jobId                 String
+  resumeId              String?
+  eligibilityStatus     EligibilityStatus
+  overallScore          Int
+  skillScore            Int
+  educationScore        Int
+  roleScore             Int
+  locationScore         Int
+  semanticSimilarity    Float
+  matchedSkills         String[]          @default([])
+  missingRequiredSkills String[]          @default([])
+  preferredSkills       String[]          @default([])
+  explanation           Json
+  studentSnapshotHash   String
+  jobSnapshotHash       String
+  computedAt            DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job    Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resume Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, jobId])
+  @@index([userId, eligibilityStatus, overallScore(sort: Desc)])
+  @@index([jobId])
 }
