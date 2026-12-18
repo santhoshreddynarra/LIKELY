@@ -3,7 +3,11 @@
 ## Versioning Convention
 
 - **Platform health check:** `GET /api/health` (unversioned infrastructure probe)
-- **Versioned domain endpoints:** `/api/v1/*` (for example `GET /api/v1/jobs`, `GET /api/v1/jobs/:identifier`, `GET /api/v1/health`)
+- **Versioned domain endpoints:** `/api/v1/*`:
+  - `GET /api/v1/health`
+  - `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
+  - `GET /api/v1/profile`, `PUT /api/v1/profile`, `PATCH /api/v1/profile`
+  - `GET /api/v1/jobs`, `GET /api/v1/jobs/:identifier`
 
 New breaking API changes will be introduced under `/api/v2/*` while preserving `/api/v1/*` compatibility.
 
@@ -49,3 +53,9 @@ All responses implement the contracts exported by `@likely/shared`:
 
 - Every incoming request receives an `X-Request-Id` response header (reusing an incoming `X-Request-Id` header if supplied or generating a UUID).
 - Route `body`, `query`, and `params` are validated via `validateRequest` using Zod schemas prior to controller execution.
+
+## Authentication & Sessions
+
+- Authentication issues a signed JWT stored inside an `HttpOnly`, `SameSite=Lax` cookie (`likely_session` by default; `Secure` in production).
+- Tokens and password hashes are never returned in JSON API payloads.
+- Protected routes require a valid session cookie enforced by `requireAuth` middleware.

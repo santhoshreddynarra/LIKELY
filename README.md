@@ -40,7 +40,7 @@ likely/
 
 ### 1. Configure Environment Variables
 
-Copy `.env.example` to `.env` at the repository root (and optionally customize credentials if not using the Docker Compose defaults):
+Copy `.env.example` to `.env` at the repository root and set a strong `JWT_SECRET` (at least 32 characters; e.g., `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`):
 
 ```bash
 cp .env.example .env
