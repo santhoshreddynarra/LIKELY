@@ -62,7 +62,17 @@ export const listRunsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20)
 });
 
+export const workerHeartbeatBodySchema = z.object({
+  workerId: z.string().trim().min(1).max(120),
+  status: z.enum(["idle", "running", "error"]),
+  sourcesChecked: z.coerce.number().int().min(0).optional(),
+  lastRunStatus: z.string().trim().max(60).optional(),
+  message: z.string().trim().max(500).optional(),
+  timestamp: z.string().datetime().optional()
+});
+
 export type SyncSourcesBody = z.infer<typeof syncSourcesBodySchema>;
 export type NormalizedJobInput = z.infer<typeof normalizedJobInputSchema>;
 export type IngestBatchBody = z.infer<typeof ingestBatchBodySchema>;
 export type ListRunsQuery = z.infer<typeof listRunsQuerySchema>;
+export type WorkerHeartbeatBody = z.infer<typeof workerHeartbeatBodySchema>;

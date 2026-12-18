@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { OpportunityType, WorkMode } from "@likely/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, Save } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Download, Save, Shield, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/Button";
@@ -13,6 +13,7 @@ import {
   CardTitle
 } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
 import { TagInput } from "@/components/ui/TagInput";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -26,7 +27,13 @@ import {
   SKILL_SUGGESTIONS,
   WORK_MODE_OPTIONS
 } from "@/features/onboarding/options";
-import { extractApiErrorMessage, updateStudentProfile } from "@/lib/api";
+import {
+  deleteAccount,
+  exportAccountData,
+  extractApiErrorMessage,
+  updatePrivacyConsent,
+  updateStudentProfile
+} from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 interface ProfileErrors {
@@ -51,8 +58,16 @@ function isValidOptionalUrl(value: string): boolean {
 export function ProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user, profile, preference, setAccountCache } = useAuth();
+  const { user, profile, preference, setAccountCache, refreshAccount } = useAuth();
   const { notify } = useToast();
+
+  const [aiConsent, setAiConsent] = useState(user?.aiProcessingConsent ?? true);
+  const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false);
+  const [isExportingData, setIsExportingData] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletePhrase, setDeletePhrase] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const [fullName, setFullName] = useState(user?.fullName ?? "");
   const [collegeName, setCollegeName] = useState(profile?.collegeName ?? "");
@@ -93,6 +108,9 @@ export function ProfilePage() {
 
   useEffect(() => {
     if (user?.fullName) setFullName(user.fullName);
+    if (user?.aiProcessingConsent !== undefined) {
+      setAiConsent(user.aiProcessingConsent);
+    }
     if (profile) {
       setCollegeName(profile.collegeName ?? "");
       setDegree(profile.degree ?? "");
@@ -501,7 +519,214 @@ export function ProfilePage() {
             </CardContent>
           </Card>
         </form>
+
+        {/* Privacy, Consent & Data Controls (DPDP / Beta Readiness) */}
+        <Card className="mt-6">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-accent" aria-hidden="true" />
+              <CardTitle>Privacy, Consent & Account Data</CardTitle>
+            </div>
+            <CardDescription>
+              Manage how Likely processes your profile and resume data, export
+              a copy of your records, or permanently delete your account.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-ink">
+                  Automated resume parsing &amp; opportunity matching
+                </p>
+                <p className="text-xs text-ink-secondary">
+                  Policy version:{" "}
+                  <span className="font-mono">
+                    {user?.privacyPolicyVersion ?? "2026-12-18"}
+                  </span>{" "}
+                  · Consent recorded:{" "}
+                  {user?.privacyConsentAt
+                    ? new Date(user.privacyConsentAt).toLocaleDateString("en-IN")
+                    : "Active"}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isUpdatingPrivacy}
+                onClick={async () => {
+                  setIsUpdatingPrivacy(true);
+                  const nextValue = !aiConsent;
+                  try {
+                    const updated = await updatePrivacyConsent({
+                      aiProcessingConsent: nextValue,
+                      acceptLatestPolicy: true
+                    });
+                    setAiConsent(updated.aiProcessingConsent);
+                    await refreshAccount();
+                    notify({
+                      title: "Privacy preference updated",
+                      description: updated.aiProcessingConsent
+                        ? "Resume parsing and automated match scoring enabled."
+                        : "Automated resume processing paused.",
+                      variant: "success"
+                    });
+                  } catch (err) {
+                    notify({
+                      title: "Could not update consent preference",
+                      description: extractApiErrorMessage(err),
+                      variant: "error"
+                    });
+                  } finally {
+                    setIsUpdatingPrivacy(false);
+                  }
+                }}
+              >
+                {aiConsent ? "Matching enabled (Pause)" : "Matching paused (Enable)"}
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+              <div>
+                <p className="text-sm font-semibold text-ink">
+                  Download personal data export
+                </p>
+                <p className="text-xs text-ink-secondary">
+                  Export your account details, parsed resume JSON, saved
+                  searches, and application history in JSON format.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                isLoading={isExportingData}
+                leftIcon={<Download className="h-4 w-4" />}
+                onClick={async () => {
+                  setIsExportingData(true);
+                  try {
+                    const data = await exportAccountData();
+                    const blob = new Blob([JSON.stringify(data, null, 2)], {
+                      type: "application/json"
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const anchor = document.createElement("a");
+                    anchor.href = url;
+                    anchor.download = `likely-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+                    document.body.appendChild(anchor);
+                    anchor.click();
+                    anchor.remove();
+                    URL.revokeObjectURL(url);
+                    notify({
+                      title: "Data export downloaded",
+                      description: "Your Likely account archive has been prepared.",
+                      variant: "success"
+                    });
+                  } catch (err) {
+                    notify({
+                      title: "Failed to export account data",
+                      description: extractApiErrorMessage(err),
+                      variant: "error"
+                    });
+                  } finally {
+                    setIsExportingData(false);
+                  }
+                }}
+              >
+                Export my data
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-danger-soft/50 p-4">
+              <div>
+                <p className="text-sm font-semibold text-danger">
+                  Delete account permanently
+                </p>
+                <p className="text-xs text-ink-secondary">
+                  Immediately deletes your profile, private resume files,
+                  saved alerts, and assisted application records. This action
+                  cannot be undone.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                leftIcon={<Trash2 className="h-4 w-4" />}
+                onClick={() => setDeleteModalOpen(true)}
+              >
+                Delete account
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </main>
+
+      <Modal
+        isOpen={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        title="Confirm permanent account deletion"
+        description="All uploaded resumes in private storage, profile data, alerts, and tracked applications will be erased immediately."
+      >
+        <div className="space-y-4">
+          <Input
+            label='Type "DELETE" to confirm'
+            placeholder="DELETE"
+            value={deletePhrase}
+            onChange={(e) => setDeletePhrase(e.target.value)}
+          />
+          <Input
+            label="Confirm your password"
+            type="password"
+            placeholder="Enter account password"
+            value={deletePassword}
+            onChange={(e) => setDeletePassword(e.target.value)}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={deletePhrase.trim() !== "DELETE" || isDeletingAccount}
+              isLoading={isDeletingAccount}
+              onClick={async () => {
+                setIsDeletingAccount(true);
+                try {
+                  await deleteAccount({
+                    confirmationText: "DELETE",
+                    ...(deletePassword ? { password: deletePassword } : {})
+                  });
+                  setAccountCache(null);
+                  queryClient.clear();
+                  setDeleteModalOpen(false);
+                  notify({
+                    title: "Account deleted",
+                    description: "Your profile and private resume files have been removed.",
+                    variant: "info"
+                  });
+                  navigate("/", { replace: true });
+                } catch (err) {
+                  notify({
+                    title: "Account deletion failed",
+                    description: extractApiErrorMessage(err),
+                    variant: "error"
+                  });
+                } finally {
+                  setIsDeletingAccount(false);
+                }
+              }}
+            >
+              Permanently Delete Account
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

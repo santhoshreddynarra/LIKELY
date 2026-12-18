@@ -1,14 +1,18 @@
 import type {
   HealthCheckPayload,
-  HealthDependencyCheck
+  HealthDependencyCheck,
+  HealthWorkerCheck
 } from "@likely/shared";
 import { getEnv } from "../../config/env";
 import { getPrismaClient } from "../../config/prisma";
 import { getRedisClient } from "../../config/redis";
+import { getErrorTrackingStatus } from "../../services/errorTracker";
+import { getWorkerMonitorStatus } from "../ingestion/workerMonitor";
 
 export interface HealthCheckDeps {
   checkDatabase: () => Promise<HealthDependencyCheck>;
   checkRedis: () => Promise<HealthDependencyCheck>;
+  checkIngestionWorker?: () => Promise<HealthWorkerCheck>;
 }
 
 export async function defaultCheckDatabase(): Promise<HealthDependencyCheck> {
@@ -72,21 +76,27 @@ export async function defaultCheckRedis(): Promise<HealthDependencyCheck> {
 export async function buildHealthReport(
   deps: HealthCheckDeps = {
     checkDatabase: defaultCheckDatabase,
-    checkRedis: defaultCheckRedis
+    checkRedis: defaultCheckRedis,
+    checkIngestionWorker: getWorkerMonitorStatus
   }
 ): Promise<{ payload: HealthCheckPayload; httpStatus: number }> {
   const env = getEnv();
-  const [database, redis] = await Promise.all([
+  const [database, redis, ingestionWorker] = await Promise.all([
     deps.checkDatabase(),
-    deps.checkRedis()
+    deps.checkRedis(),
+    (deps.checkIngestionWorker ?? getWorkerMonitorStatus)()
   ]);
+  const errorTracking = getErrorTrackingStatus();
 
   const isDatabaseHealthy = database.status === "up";
   const isRedisHealthy =
     redis.status === "up" || redis.status === "not_configured";
+  const isWorkerHealthy =
+    ingestionWorker.status === "up" ||
+    ingestionWorker.status === "not_configured";
 
   const overallStatus =
-    isDatabaseHealthy && isRedisHealthy ? "ok" : "degraded";
+    isDatabaseHealthy && isRedisHealthy && isWorkerHealthy ? "ok" : "degraded";
 
   const payload: HealthCheckPayload = {
     status: overallStatus,
@@ -98,7 +108,13 @@ export async function buildHealthReport(
     uptimeSeconds: Math.round(process.uptime()),
     checks: {
       database,
-      redis
+      redis,
+      ingestionWorker
+    },
+    monitoring: {
+      errorTrackingEnabled: errorTracking.errorTrackingEnabled,
+      rateLimitingEnabled: env.rateLimitEnabled,
+      recentErrorCount: errorTracking.recentErrorCount
     }
   };
 

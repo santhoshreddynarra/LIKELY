@@ -4,7 +4,10 @@ import type { ResumeSummary, StructuredResumeData } from "@likely/shared";
 import type { Prisma, Resume, ResumeParseStatus } from "@prisma/client";
 import { getEnv } from "../../config/env";
 import { getPrismaClient } from "../../config/prisma";
-import { getPrivateObjectStorage } from "../../services/objectStorage";
+import {
+  getPrivateObjectStorage,
+  getPrivateObjectStorageForProvider
+} from "../../services/objectStorage";
 import {
   extractResumeWithPython,
   type PythonParseResult
@@ -286,7 +289,7 @@ export async function downloadResumeForUser(
   mimeType: string;
 }> {
   const resume = await assertResumeOwnership(userId, resumeId);
-  const storage = getPrivateObjectStorage();
+  const storage = getPrivateObjectStorageForProvider(resume.storageProvider);
   const buffer = await storage.getObject(resume.storageKey);
 
   return {
@@ -302,7 +305,7 @@ export async function deleteResumeForUser(
 ): Promise<{ id: string; deleted: true }> {
   const prisma = getPrismaClient();
   const resume = await assertResumeOwnership(userId, resumeId);
-  const storage = getPrivateObjectStorage();
+  const storage = getPrivateObjectStorageForProvider(resume.storageProvider);
 
   await prisma.$transaction(async (tx) => {
     await tx.resume.delete({ where: { id: resume.id } });

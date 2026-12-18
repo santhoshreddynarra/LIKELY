@@ -1,4 +1,5 @@
 import type {
+  AccountDataExport,
   AddCustomQuestionRequest,
   AdminAuditLogSummary,
   AdminFetchRunSummary,
@@ -11,6 +12,7 @@ import type {
   ApplicationStatus,
   ApplicationSummary,
   CreateSavedSearchRequest,
+  DeleteAccountRequest,
   EligibilityStatus,
   FetchRunStatus,
   HealthCheckPayload,
@@ -24,6 +26,7 @@ import type {
   OpportunityType,
   PaginationMeta,
   PrepareApplicationRequest,
+  PrivacyConsentSummary,
   RecalculateMatchesResponse,
   RecommendedMatchesResponse,
   RegisterRequest,
@@ -37,6 +40,7 @@ import type {
   UpdateAlertPreferencesRequest,
   UpdateApplicationAnswersRequest,
   UpdateApplicationRequest,
+  UpdatePrivacyConsentRequest,
   UpdateProfileAndOnboardingRequest,
   UpdateResumeReviewRequest,
   UpdateSavedSearchRequest,
@@ -149,6 +153,38 @@ export async function loginAccount(
 
 export async function logoutAccount(): Promise<void> {
   await apiClient.post("/v1/auth/logout");
+}
+
+export async function fetchPrivacyConsent(): Promise<PrivacyConsentSummary> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<PrivacyConsentSummary>
+  >("/v1/auth/privacy");
+  return response.data.data;
+}
+
+export async function updatePrivacyConsent(
+  payload: UpdatePrivacyConsentRequest
+): Promise<PrivacyConsentSummary> {
+  const response = await apiClient.patch<
+    ApiSuccessResponse<PrivacyConsentSummary>
+  >("/v1/auth/privacy", payload);
+  return response.data.data;
+}
+
+export async function exportAccountData(): Promise<AccountDataExport> {
+  const response = await apiClient.get<ApiSuccessResponse<AccountDataExport>>(
+    "/v1/auth/account/export"
+  );
+  return response.data.data;
+}
+
+export async function deleteAccount(
+  payload: DeleteAccountRequest
+): Promise<{ deleted: true; deletedResumeObjects: number }> {
+  const response = await apiClient.delete<
+    ApiSuccessResponse<{ deleted: true; deletedResumeObjects: number }>
+  >("/v1/auth/account", { data: payload });
+  return response.data.data;
 }
 
 export async function fetchCurrentAccount(): Promise<StudentAccountPayload> {

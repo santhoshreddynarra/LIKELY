@@ -72,6 +72,9 @@ describe("Auth pages", () => {
     expect(
       screen.getByText(/Please enter a valid email address/i)
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Please accept the Privacy Policy/i)
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Full name/i), {
       target: { value: "Rohan Kulkarni" }
@@ -85,6 +88,11 @@ describe("Auth pages", () => {
     fireEvent.change(screen.getByLabelText(/Confirm password/i), {
       target: { value: "Pass1234" }
     });
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: /I accept Likely's Privacy Policy and Terms of Service/i
+      })
+    );
 
     fireEvent.click(
       screen.getByRole("button", { name: /Create account & continue/i })
@@ -94,7 +102,9 @@ describe("Auth pages", () => {
     expect(api.registerAccount).toHaveBeenCalledWith({
       fullName: "Rohan Kulkarni",
       email: "rohan@college.edu.in",
-      password: "Pass1234"
+      password: "Pass1234",
+      privacyConsentAccepted: true,
+      aiProcessingConsent: true
     });
   });
 

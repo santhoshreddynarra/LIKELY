@@ -67,12 +67,13 @@ export function verifySessionToken(token: string): SessionTokenPayload {
   }
 }
 
-function getBaseCookieOptions(): CookieOptions {
+export function getBaseCookieOptions(): CookieOptions {
   const env = getEnv();
   return {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: env.cookieSameSite,
     secure: env.cookieSecure,
+    ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
     path: "/"
   };
 }

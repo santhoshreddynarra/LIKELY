@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { getEnv } from "../config/env";
 import { getLogger } from "../config/logger";
+import { captureServerException } from "../services/errorTracker";
 import { sendError } from "../utils/apiResponse";
 import { AppError } from "../utils/appError";
 
@@ -28,6 +29,12 @@ export function errorHandler(
   if (err instanceof AppError) {
     if (err.statusCode >= 500) {
       logger.error({ err, requestId, path: req.originalUrl }, err.message);
+      captureServerException(err, {
+        requestId,
+        path: req.originalUrl,
+        method: req.method,
+        statusCode: err.statusCode
+      });
     } else {
       logger.warn(
         { code: err.code, requestId, path: req.originalUrl },
@@ -74,6 +81,12 @@ export function errorHandler(
   }
 
   logger.error({ err, requestId, path: req.originalUrl }, "Unhandled server error");
+  captureServerException(err, {
+    requestId,
+    path: req.originalUrl,
+    method: req.method,
+    statusCode: 500
+  });
 
   const message =
     env.NODE_ENV === "production"

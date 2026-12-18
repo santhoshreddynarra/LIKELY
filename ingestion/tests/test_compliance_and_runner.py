@@ -159,3 +159,109 @@ def test_runner_isolates_failing_source_and_reports_to_node_client():
     assert recorded_runs[0]["status"] == "FAILED"
     assert recorded_runs[1]["status"] == "COMPLETED"
     assert len(recorded_runs[1]["items"]) == 1
+
+
+def test_node_client_send_heartbeat_posts_authenticated_payload():
+    from ingestion.clients.node_api import NodeIngestionClient
+
+    captured_requests: list[tuple[str, str, dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        captured_requests.append(
+            (
+                request.method,
+                str(request.url),
+                json.loads(request.content.decode("utf-8")),
+            )
+        )
+        return httpx.Response(200, json={"success": True, "data": {"status": "idle"}})
+
+    with NodeIngestionClient(
+        "http://localhost:4000/api",
+        "token-for-heartbeat-tests",
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        res = client.send_heartbeat(
+            worker_id="render-worker-1",
+            status="idle",
+            sources_checked=4,
+            last_run_status="COMPLETED",
+            message="Processed 4 sources",
+        )
+
+    assert res["status"] == "idle"
+    assert len(captured_requests) == 1
+    method, url, payload = captured_requests[0]
+    assert method == "POST"
+    assert url == "http://localhost:4000/api/v1/ingestion/heartbeat"
+    assert payload["workerId"] == "render-worker-1"
+    assert payload["status"] == "idle"
+    assert payload["sourcesChecked"] == 4
+
+
+def test_worker_cycle_emits_running_and_idle_heartbeats(monkeypatch):
+    from ingestion import worker
+
+    heartbeats: list[dict] = []
+
+    class FakeClient:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def send_heartbeat(self, **kwargs):
+            heartbeats.append(kwargs)
+            return kwargs
+
+        def close(self):
+            return None
+
+    class FakeRunner:
+        def __init__(self, **_kwargs):
+            pass
+
+        def run(self, **_kwargs):
+            from ingestion.runner import SourceExecutionSummary
+
+            return [
+                SourceExecutionSummary(
+                    source_slug="test-src",
+                    status="COMPLETED",
+                    raw_count=1,
+                    normalized_count=1,
+                    duration_ms=25,
+                )
+            ]
+
+    monkeypatch.setattr(
+        worker,
+        "load_source_registry",
+        lambda: [
+            SourceConfig(
+                name="TestSrc",
+                slug="test-src",
+                source_type="ATS_FEED",
+                adapter_type="greenhouse",
+                base_url="https://healthy.example.in/jobs",
+                company_name="HealthyCo",
+                company_slug="healthyco",
+                is_active=True,
+                rate_limit_ms=0,
+            )
+        ],
+    )
+    monkeypatch.setattr(worker, "NodeIngestionClient", FakeClient)
+    monkeypatch.setattr(worker, "IngestionRunner", FakeRunner)
+
+    summaries = worker.run_worker_cycle(
+        worker_id="worker-test",
+        api_url="http://localhost:4000/api",
+        ingestion_token="token-value",
+        dry_run=False,
+    )
+
+    assert len(summaries) == 1
+    assert [hb["status"] for hb in heartbeats] == ["running", "idle"]
+    assert heartbeats[-1]["last_run_status"] == "COMPLETED"
+

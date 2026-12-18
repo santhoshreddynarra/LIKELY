@@ -5,12 +5,15 @@ import {
   ingestBatchController,
   listRunsController,
   listSourcesController,
-  syncSourcesController
+  syncSourcesController,
+  workerHeartbeatController,
+  workerStatusController
 } from "./ingestion.controller";
 import {
   ingestBatchBodySchema,
   listRunsQuerySchema,
-  syncSourcesBodySchema
+  syncSourcesBodySchema,
+  workerHeartbeatBodySchema
 } from "./ingestion.schema";
 
 export function createIngestionRouter(): Router {
@@ -37,6 +40,15 @@ export function createIngestionRouter(): Router {
     validateRequest({ body: ingestBatchBodySchema }),
     ingestBatchController
   );
+
+  router.post(
+    "/heartbeat",
+    requireIngestionToken,
+    validateRequest({ body: workerHeartbeatBodySchema }),
+    workerHeartbeatController
+  );
+
+  router.get("/worker-status", workerStatusController);
 
   return router;
 }

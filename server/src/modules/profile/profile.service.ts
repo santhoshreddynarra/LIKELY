@@ -2,24 +2,13 @@ import type { StudentAccountPayload } from "@likely/shared";
 import type { Prisma } from "@prisma/client";
 import { getPrismaClient } from "../../config/prisma";
 import { NotFoundError } from "../../utils/appError";
-import { getStudentAccountById, serializeStudentAccount } from "../auth/auth.service";
+import {
+  accountUserSelect,
+  getStudentAccountById,
+  serializeStudentAccount
+} from "../auth/auth.service";
 import { recalculateMatchesForUser } from "../matching/matching.service";
 import type { UpdateProfileBody } from "./profile.schema";
-
-const accountUserSelect = {
-  id: true,
-  email: true,
-  fullName: true,
-  role: true,
-  isEmailVerified: true,
-  onboardingCompleted: true,
-  onboardingStep: true,
-  onboardingCompletedAt: true,
-  createdAt: true,
-  updatedAt: true,
-  profile: true,
-  preference: true
-} satisfies Prisma.UserSelect;
 
 export async function getStudentProfileByUserId(
   userId: string

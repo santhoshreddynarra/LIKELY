@@ -78,3 +78,30 @@ class NodeIngestionClient:
         )
         response.raise_for_status()
         return response.json()["data"]
+
+    def send_heartbeat(
+        self,
+        *,
+        worker_id: str,
+        status: str,
+        sources_checked: int | None = None,
+        last_run_status: str | None = None,
+        message: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "workerId": worker_id,
+            "status": status,
+        }
+        if sources_checked is not None:
+            payload["sourcesChecked"] = sources_checked
+        if last_run_status is not None:
+            payload["lastRunStatus"] = last_run_status
+        if message is not None:
+            payload["message"] = message
+
+        response = self._client.post(
+            f"{self.api_base_url}/v1/ingestion/heartbeat",
+            json=payload,
+        )
+        response.raise_for_status()
+        return response.json()["data"]

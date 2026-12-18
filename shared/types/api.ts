@@ -34,6 +34,14 @@ export interface HealthDependencyCheck {
   message?: string;
 }
 
+export interface HealthWorkerCheck {
+  status: DependencyStatus;
+  activeFetchRuns?: number;
+  lastHeartbeatAt?: string | null;
+  notificationWorkerRunning?: boolean;
+  message?: string;
+}
+
 export interface HealthCheckPayload {
   status: "ok" | "degraded";
   service: "likely-api";
@@ -45,5 +53,11 @@ export interface HealthCheckPayload {
   checks: {
     database: HealthDependencyCheck;
     redis: HealthDependencyCheck;
+    ingestionWorker?: HealthWorkerCheck;
+  };
+  monitoring?: {
+    errorTrackingEnabled: boolean;
+    rateLimitingEnabled: boolean;
+    recentErrorCount: number;
   };
 }

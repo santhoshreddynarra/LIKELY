@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
+import { uploadRateLimiter } from "../../middleware/rateLimit";
 import { uploadSingleResume } from "../../middleware/upload";
 import { validateRequest } from "../../middleware/validate";
 import {
@@ -25,6 +26,7 @@ export function createResumesRouter(): Router {
 
   router.post(
     "/",
+    uploadRateLimiter,
     uploadSingleResume,
     validateRequest({ body: uploadResumeBodySchema }),
     uploadResumeController

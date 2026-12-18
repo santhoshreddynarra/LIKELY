@@ -25,6 +25,19 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .optional()
     .transform((val) => (val === undefined ? undefined : val === "true")),
+  COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).optional(),
+  COOKIE_DOMAIN: z.string().trim().optional().or(z.literal("")),
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+  RATE_LIMIT_ENABLED: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((val) => (val === undefined ? undefined : val === "true")),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(10000).default(120),
+  AUTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(1000).default(20),
+  UPLOAD_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(500).default(15),
+  SENTRY_DSN: z.string().url().optional().or(z.literal("")),
+  WORKER_HEARTBEAT_TTL_SECONDS: z.coerce.number().int().min(30).max(86400).default(21600),
   INGESTION_API_KEY: z.string().min(16).optional().or(z.literal("")),
   STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_ROOT: z.string().default("./.storage/resumes"),
@@ -47,9 +60,14 @@ const envSchema = z.object({
   SMTP_FROM: z.string().default("alerts@likely.invalid")
 });
 
-export type AppEnv = Omit<z.infer<typeof envSchema>, "COOKIE_SECURE"> & {
+export type AppEnv = Omit<
+  z.infer<typeof envSchema>,
+  "COOKIE_SECURE" | "COOKIE_SAME_SITE" | "RATE_LIMIT_ENABLED"
+> & {
   corsOriginsList: string[];
   cookieSecure: boolean;
+  cookieSameSite: "lax" | "strict" | "none";
+  rateLimitEnabled: boolean;
 };
 
 export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
@@ -66,8 +84,14 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+  const cookieSameSite = parsed.data.COOKIE_SAME_SITE ?? "lax";
   const cookieSecure =
-    parsed.data.COOKIE_SECURE ?? parsed.data.NODE_ENV === "production";
+    cookieSameSite === "none"
+      ? true
+      : (parsed.data.COOKIE_SECURE ?? parsed.data.NODE_ENV === "production");
+
+  const rateLimitEnabled =
+    parsed.data.RATE_LIMIT_ENABLED ?? parsed.data.NODE_ENV !== "test";
 
   return {
     NODE_ENV: parsed.data.NODE_ENV,
@@ -81,6 +105,14 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     JWT_SECRET: parsed.data.JWT_SECRET,
     JWT_EXPIRES_IN: parsed.data.JWT_EXPIRES_IN,
     AUTH_COOKIE_NAME: parsed.data.AUTH_COOKIE_NAME,
+    COOKIE_DOMAIN: parsed.data.COOKIE_DOMAIN || undefined,
+    TRUST_PROXY: parsed.data.TRUST_PROXY,
+    RATE_LIMIT_WINDOW_MS: parsed.data.RATE_LIMIT_WINDOW_MS,
+    RATE_LIMIT_MAX_REQUESTS: parsed.data.RATE_LIMIT_MAX_REQUESTS,
+    AUTH_RATE_LIMIT_MAX_REQUESTS: parsed.data.AUTH_RATE_LIMIT_MAX_REQUESTS,
+    UPLOAD_RATE_LIMIT_MAX_REQUESTS: parsed.data.UPLOAD_RATE_LIMIT_MAX_REQUESTS,
+    SENTRY_DSN: parsed.data.SENTRY_DSN || undefined,
+    WORKER_HEARTBEAT_TTL_SECONDS: parsed.data.WORKER_HEARTBEAT_TTL_SECONDS,
     INGESTION_API_KEY: parsed.data.INGESTION_API_KEY || undefined,
     STORAGE_PROVIDER: parsed.data.STORAGE_PROVIDER,
     STORAGE_LOCAL_ROOT: parsed.data.STORAGE_LOCAL_ROOT,
@@ -99,7 +131,9 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     SMTP_PASS: parsed.data.SMTP_PASS || undefined,
     SMTP_FROM: parsed.data.SMTP_FROM,
     corsOriginsList,
-    cookieSecure
+    cookieSecure,
+    cookieSameSite,
+    rateLimitEnabled
   };
 }
 

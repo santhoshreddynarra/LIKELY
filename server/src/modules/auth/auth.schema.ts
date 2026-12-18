@@ -19,7 +19,15 @@ export const registerBodySchema = z.object({
     .regex(
       /^(?=.*[A-Za-z])(?=.*\d).+$/,
       "Password must contain at least one letter and one number"
+    ),
+  privacyConsentAccepted: z
+    .boolean()
+    .refine(
+      (value) => value === true,
+      "You must accept the Privacy Policy and Terms of Service"
     )
+    .default(true),
+  aiProcessingConsent: z.boolean().default(true)
 });
 
 export const loginBodySchema = z.object({
@@ -31,5 +39,26 @@ export const loginBodySchema = z.object({
   password: z.string().min(1, "Password is required").max(128)
 });
 
+export const updatePrivacyConsentBodySchema = z.object({
+  acceptLatestPolicy: z.boolean().optional(),
+  aiProcessingConsent: z.boolean().optional(),
+  emailAlertsEnabled: z.boolean().optional(),
+  realtimeAlertsEnabled: z.boolean().optional(),
+  telegramAlertsEnabled: z.boolean().optional()
+});
+
+export const deleteAccountBodySchema = z.object({
+  confirmationText: z.literal("DELETE", {
+    errorMap: () => ({
+      message: 'Type "DELETE" to permanently remove your account'
+    })
+  }),
+  password: z.string().min(1).max(128).optional()
+});
+
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 export type LoginBody = z.infer<typeof loginBodySchema>;
+export type UpdatePrivacyConsentBody = z.infer<
+  typeof updatePrivacyConsentBodySchema
+>;
+export type DeleteAccountBody = z.infer<typeof deleteAccountBodySchema>;

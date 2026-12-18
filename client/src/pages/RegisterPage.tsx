@@ -14,6 +14,7 @@ interface RegisterErrors {
   email?: string;
   password?: string;
   confirmPassword?: string;
+  privacyConsentAccepted?: string;
   form?: string;
 }
 
@@ -29,6 +30,8 @@ export function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [privacyConsentAccepted, setPrivacyConsentAccepted] = useState(false);
+  const [aiProcessingConsent, setAiProcessingConsent] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<RegisterErrors>({});
@@ -49,6 +52,10 @@ export function RegisterPage() {
     if (confirmPassword !== password) {
       nextErrors.confirmPassword = "Passwords do not match.";
     }
+    if (!privacyConsentAccepted) {
+      nextErrors.privacyConsentAccepted =
+        "Please accept the Privacy Policy and Terms of Service to register.";
+    }
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -65,7 +72,9 @@ export function RegisterPage() {
       const account = await registerAccount({
         fullName: fullName.trim(),
         email: email.trim().toLowerCase(),
-        password
+        password,
+        privacyConsentAccepted: true,
+        aiProcessingConsent
       });
       setAccountCache(account);
       notify({
@@ -169,6 +178,40 @@ export function RegisterPage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 error={errors.confirmPassword}
               />
+
+              <div className="space-y-2.5 rounded-xl border border-border bg-canvas p-3 text-xs text-ink-secondary">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={privacyConsentAccepted}
+                    onChange={(e) => setPrivacyConsentAccepted(e.target.checked)}
+                    className="mt-0.5 rounded border-border-strong accent-accent"
+                  />
+                  <span>
+                    I accept Likely&apos;s Privacy Policy and Terms of Service
+                    and agree to private processing of my profile and uploaded
+                    resumes for opportunity discovery.
+                  </span>
+                </label>
+                {errors.privacyConsentAccepted ? (
+                  <p className="text-xs font-medium text-danger" role="alert">
+                    {errors.privacyConsentAccepted}
+                  </p>
+                ) : null}
+
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={aiProcessingConsent}
+                    onChange={(e) => setAiProcessingConsent(e.target.checked)}
+                    className="mt-0.5 rounded border-border-strong accent-accent"
+                  />
+                  <span>
+                    Enable personalized resume parsing, eligibility scoring, and
+                    role match insights (you can toggle or delete data anytime).
+                  </span>
+                </label>
+              </div>
 
               <Button
                 type="submit"

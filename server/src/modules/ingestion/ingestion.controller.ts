@@ -4,7 +4,8 @@ import { sendSuccess } from "../../utils/apiResponse";
 import type {
   IngestBatchBody,
   ListRunsQuery,
-  SyncSourcesBody
+  SyncSourcesBody,
+  WorkerHeartbeatBody
 } from "./ingestion.schema";
 import {
   listIngestionRuns,
@@ -12,6 +13,10 @@ import {
   processIngestionBatch,
   syncIngestionSources
 } from "./ingestion.service";
+import {
+  getWorkerMonitorStatus,
+  recordWorkerHeartbeat
+} from "./workerMonitor";
 
 export async function syncSourcesController(
   _req: Request,
@@ -46,4 +51,21 @@ export async function listRunsController(
   const { query } = getValidated<unknown, ListRunsQuery>(res);
   const runs = await listIngestionRuns(query);
   return sendSuccess(res, runs, 200);
+}
+
+export async function workerHeartbeatController(
+  _req: Request,
+  res: Response
+): Promise<Response> {
+  const { body } = getValidated<WorkerHeartbeatBody>(res);
+  const recorded = await recordWorkerHeartbeat(body);
+  return sendSuccess(res, recorded, 200);
+}
+
+export async function workerStatusController(
+  _req: Request,
+  res: Response
+): Promise<Response> {
+  const status = await getWorkerMonitorStatus();
+  return sendSuccess(res, status, 200);
 }

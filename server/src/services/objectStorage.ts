@@ -16,6 +16,21 @@ export interface PrivateObjectStorage {
   deleteObject(key: string): Promise<void>;
 }
 
+function assertSafeStorageKey(key: string): string {
+  const cleanedKey = key.replace(/^\/+/, "").trim();
+  if (
+    !cleanedKey ||
+    cleanedKey.includes("\0") ||
+    cleanedKey.split(/[\\/]+/).some((seg) => seg === "..")
+  ) {
+    throw new AppError("Invalid storage object key", {
+      statusCode: 400,
+      code: "INVALID_STORAGE_KEY"
+    });
+  }
+  return cleanedKey;
+}
+
 export class LocalPrivateObjectStorage implements PrivateObjectStorage {
   public readonly providerName = "local" as const;
   private readonly rootDir: string;
@@ -25,7 +40,7 @@ export class LocalPrivateObjectStorage implements PrivateObjectStorage {
   }
 
   private resolveSafePath(key: string): string {
-    const cleanedKey = key.replace(/^\/+/, "");
+    const cleanedKey = assertSafeStorageKey(key);
     const resolved = path.resolve(this.rootDir, cleanedKey);
     const rootWithSep = this.rootDir.endsWith(path.sep)
       ? this.rootDir
@@ -85,22 +100,25 @@ export class S3PrivateObjectStorage implements PrivateObjectStorage {
     endpoint?: string;
     accessKeyId?: string;
     secretAccessKey?: string;
+    client?: S3Client;
   }) {
     this.bucket = options.bucket;
-    this.client = new S3Client({
-      region: options.region,
-      ...(options.endpoint
-        ? { endpoint: options.endpoint, forcePathStyle: true }
-        : {}),
-      ...(options.accessKeyId && options.secretAccessKey
-        ? {
-            credentials: {
-              accessKeyId: options.accessKeyId,
-              secretAccessKey: options.secretAccessKey
+    this.client =
+      options.client ??
+      new S3Client({
+        region: options.region,
+        ...(options.endpoint
+          ? { endpoint: options.endpoint, forcePathStyle: true }
+          : {}),
+        ...(options.accessKeyId && options.secretAccessKey
+          ? {
+              credentials: {
+                accessKeyId: options.accessKeyId,
+                secretAccessKey: options.secretAccessKey
+              }
             }
-          }
-        : {})
-    });
+          : {})
+      });
   }
 
   async putObject(
@@ -108,47 +126,72 @@ export class S3PrivateObjectStorage implements PrivateObjectStorage {
     body: Buffer,
     contentType: string
   ): Promise<void> {
+    const safeKey = assertSafeStorageKey(key);
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.bucket,
-        Key: key,
+        Key: safeKey,
         Body: body,
-        ContentType: contentType
+        ContentType: contentType,
+        CacheControl: "private, no-store",
+        Metadata: {
+          visibility: "private"
+        }
       })
     );
   }
 
   async getObject(key: string): Promise<Buffer> {
-    const resp = await this.client.send(
-      new GetObjectCommand({
-        Bucket: this.bucket,
-        Key: key
-      })
-    );
-    if (!resp.Body) {
-      throw new AppError("Stored resume object was empty", {
-        statusCode: 404,
-        code: "STORAGE_OBJECT_NOT_FOUND"
-      });
+    const safeKey = assertSafeStorageKey(key);
+    try {
+      const resp = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: safeKey
+        })
+      );
+      if (!resp.Body) {
+        throw new AppError("Stored resume object was empty", {
+          statusCode: 404,
+          code: "STORAGE_OBJECT_NOT_FOUND"
+        });
+      }
+      const bytes = await resp.Body.transformToByteArray();
+      return Buffer.from(bytes);
+    } catch (err) {
+      if (err instanceof AppError) {
+        throw err;
+      }
+      const errName = (err as { name?: string })?.name;
+      if (errName === "NoSuchKey" || errName === "NotFound") {
+        throw new AppError("Stored resume object could not be found", {
+          statusCode: 404,
+          code: "STORAGE_OBJECT_NOT_FOUND"
+        });
+      }
+      throw err;
     }
-    const bytes = await resp.Body.transformToByteArray();
-    return Buffer.from(bytes);
   }
 
   async deleteObject(key: string): Promise<void> {
+    const safeKey = assertSafeStorageKey(key);
     await this.client.send(
       new DeleteObjectCommand({
         Bucket: this.bucket,
-        Key: key
+        Key: safeKey
       })
     );
   }
 }
 
-export function getPrivateObjectStorage(): PrivateObjectStorage {
+export function getPrivateObjectStorageForProvider(
+  provider?: string
+): PrivateObjectStorage {
   const env = getEnv();
+  const targetProvider =
+    provider === "s3" || provider === "local" ? provider : env.STORAGE_PROVIDER;
 
-  if (env.STORAGE_PROVIDER === "s3") {
+  if (targetProvider === "s3") {
     if (!env.S3_BUCKET) {
       throw new AppError("S3_BUCKET is required when STORAGE_PROVIDER=s3", {
         statusCode: 500,
@@ -169,4 +212,8 @@ export function getPrivateObjectStorage(): PrivateObjectStorage {
     : path.resolve(process.cwd(), env.STORAGE_LOCAL_ROOT);
 
   return new LocalPrivateObjectStorage(rootDir);
+}
+
+export function getPrivateObjectStorage(): PrivateObjectStorage {
+  return getPrivateObjectStorageForProvider();
 }

@@ -6,11 +6,20 @@ import {
   setSessionCookie
 } from "../../services/authToken";
 import { sendSuccess } from "../../utils/apiResponse";
-import type { LoginBody, RegisterBody } from "./auth.schema";
+import type {
+  DeleteAccountBody,
+  LoginBody,
+  RegisterBody,
+  UpdatePrivacyConsentBody
+} from "./auth.schema";
 import {
+  deleteStudentAccount,
+  exportStudentAccountData,
+  getPrivacyConsentSummary,
   getStudentAccountById,
   loginStudent,
-  registerStudent
+  registerStudent,
+  updatePrivacyConsent
 } from "./auth.service";
 
 export async function registerController(
@@ -50,4 +59,43 @@ export async function meController(
   const authUser = getAuthUser(res);
   const account = await getStudentAccountById(authUser.id);
   return sendSuccess(res, account, 200);
+}
+
+export async function getPrivacyController(
+  _req: Request,
+  res: Response
+): Promise<Response> {
+  const authUser = getAuthUser(res);
+  const summary = await getPrivacyConsentSummary(authUser.id);
+  return sendSuccess(res, summary, 200);
+}
+
+export async function updatePrivacyController(
+  _req: Request,
+  res: Response
+): Promise<Response> {
+  const authUser = getAuthUser(res);
+  const { body } = getValidated<UpdatePrivacyConsentBody>(res);
+  const summary = await updatePrivacyConsent(authUser.id, body);
+  return sendSuccess(res, summary, 200);
+}
+
+export async function exportAccountDataController(
+  _req: Request,
+  res: Response
+): Promise<Response> {
+  const authUser = getAuthUser(res);
+  const exported = await exportStudentAccountData(authUser.id);
+  return sendSuccess(res, exported, 200);
+}
+
+export async function deleteAccountController(
+  _req: Request,
+  res: Response
+): Promise<Response> {
+  const authUser = getAuthUser(res);
+  const { body } = getValidated<DeleteAccountBody>(res);
+  const result = await deleteStudentAccount(authUser.id, body);
+  clearSessionCookie(res);
+  return sendSuccess(res, result, 200);
 }

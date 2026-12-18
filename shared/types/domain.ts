@@ -484,8 +484,73 @@ export interface AuthUser {
   onboardingCompleted: boolean;
   onboardingStep: number;
   onboardingCompletedAt: string | null;
+  privacyPolicyVersion?: string | null;
+  privacyConsentAt?: string | null;
+  termsAcceptedAt?: string | null;
+  aiProcessingConsent?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PrivacyConsentSummary {
+  privacyPolicyVersion: string | null;
+  privacyConsentAt: string | null;
+  termsAcceptedAt: string | null;
+  aiProcessingConsent: boolean;
+  emailAlertsEnabled: boolean;
+  realtimeAlertsEnabled: boolean;
+  telegramAlertsEnabled: boolean;
+}
+
+export interface UpdatePrivacyConsentRequest {
+  acceptLatestPolicy?: boolean;
+  aiProcessingConsent?: boolean;
+  emailAlertsEnabled?: boolean;
+  realtimeAlertsEnabled?: boolean;
+  telegramAlertsEnabled?: boolean;
+}
+
+export interface DeleteAccountRequest {
+  confirmationText: "DELETE";
+  password?: string;
+}
+
+export interface AccountDataExport {
+  exportedAt: string;
+  user: AuthUser;
+  profile: StudentProfileSummary | null;
+  preference: UserPreferenceSummary | null;
+  resumes: Array<{
+    id: string;
+    title: string;
+    fileName: string;
+    mimeType: string;
+    fileSizeBytes: number;
+    parseStatus: ResumeParseStatus;
+    parsedSkills: string[];
+    reviewedData: StructuredResumeData | null;
+    isPrimary: boolean;
+    createdAt: string;
+  }>;
+  savedJobsCount: number;
+  savedJobs: Array<{
+    jobId: string;
+    jobTitle: string;
+    companyName: string;
+    notes: string | null;
+    createdAt: string;
+  }>;
+  savedSearches: SavedSearchSummary[];
+  applications: Array<{
+    id: string;
+    jobTitle: string;
+    companyName: string;
+    status: ApplicationStatus;
+    externalApplyUrl: string;
+    appliedAt: string | null;
+    createdAt: string;
+  }>;
+  notificationsCount: number;
 }
 
 export interface StudentAccountPayload {
@@ -498,6 +563,8 @@ export interface RegisterRequest {
   fullName: string;
   email: string;
   password: string;
+  privacyConsentAccepted?: boolean;
+  aiProcessingConsent?: boolean;
 }
 
 export interface LoginRequest {

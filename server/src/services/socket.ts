@@ -39,11 +39,18 @@ export function initializeSocketServer(httpServer: HttpServer): SocketIOServer {
   const env = getEnv();
   const logger = getLogger();
 
-  ioInstance = new SocketIOServer(httpServer, {
-    cors: {
-      origin: env.SOCKET_CORS_ORIGIN.split(",")
+  const socketOrigins = Array.from(
+    new Set([
+      ...env.SOCKET_CORS_ORIGIN.split(",")
         .map((origin) => origin.trim())
         .filter(Boolean),
+      ...env.corsOriginsList
+    ])
+  );
+
+  ioInstance = new SocketIOServer(httpServer, {
+    cors: {
+      origin: socketOrigins,
       methods: ["GET", "POST"],
       credentials: true
     }

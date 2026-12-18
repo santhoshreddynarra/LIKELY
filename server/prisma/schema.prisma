@@ -120,6 +120,10 @@ model User {
   onboardingCompleted   Boolean   @default(false)
   onboardingStep        Int       @default(1)
   onboardingCompletedAt DateTime?
+  privacyPolicyVersion  String?
+  privacyConsentAt      DateTime?
+  termsAcceptedAt       DateTime?
+  aiProcessingConsent   Boolean   @default(true)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
