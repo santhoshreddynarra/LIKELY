@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from ingestion.sources.ashby import AshbyAdapter
@@ -16,10 +17,14 @@ DEFAULT_REGISTRY_PATH = (
 
 
 def load_source_registry(
-    registry_path: Path = DEFAULT_REGISTRY_PATH,
+    registry_path: Path | None = None,
 ) -> list[SourceConfig]:
     """Load and parse configurable company career sources from JSON."""
-    data = json.loads(registry_path.read_text(encoding="utf-8"))
+    env_override = os.getenv("LIKELY_SOURCES_REGISTRY", "").strip()
+    resolved_path = registry_path or (
+        Path(env_override) if env_override else DEFAULT_REGISTRY_PATH
+    )
+    data = json.loads(resolved_path.read_text(encoding="utf-8"))
     raw_sources = data.get("sources", [])
     return [
         SourceConfig(

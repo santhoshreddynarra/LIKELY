@@ -5,7 +5,7 @@
 - **Platform health check:** `GET /api/health` (unversioned infrastructure probe)
 - **Versioned domain endpoints:** `/api/v1/*`:
   - `GET /api/v1/health`
-  - `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
+  - `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET/PATCH /api/v1/auth/privacy`, `GET /api/v1/auth/account/export`, `DELETE /api/v1/auth/account`
   - `GET /api/v1/profile`, `PUT /api/v1/profile`, `PATCH /api/v1/profile`
   - `GET /api/v1/jobs` (filters: `search`, `opportunityType`, `workMode`, `gradYear`, `degree`, `branch`, `location`, `skills`, `minStipendInr`, `minCtcLpa`, `hasCompensation`, `postedWithinDays`, `savedOnly`, `sort=recent|relevance`, `page`, `limit`), `GET /api/v1/jobs/:identifier`
   - `GET /api/v1/saved-jobs`, `POST /api/v1/saved-jobs/:jobId`, `DELETE /api/v1/saved-jobs/:jobId` (session-authenticated)
@@ -14,8 +14,8 @@
   - `GET /api/v1/alerts/notifications` (`page`, `limit`, `unreadOnly`), `PATCH /api/v1/alerts/notifications/:id/read`, `POST /api/v1/alerts/notifications/read-all`, `GET/PATCH /api/v1/alerts/preferences`, `GET/POST/PATCH/DELETE /api/v1/alerts/saved-searches` (session-authenticated)
   - `GET /api/v1/applications` (`status`), `POST /api/v1/applications/prepare`, `GET/PATCH/DELETE /api/v1/applications/:id`, `PATCH /api/v1/applications/:id/answers`, `POST /api/v1/applications/:id/questions` (owner-scoped, session-authenticated; enforces manual confirmation before `APPLIED`)
   - `GET /api/v1/admin/overview`, `GET /api/v1/admin/sources`, `PATCH /api/v1/admin/sources/:id`, `POST /api/v1/admin/sources/:id/retry`, `GET /api/v1/admin/fetch-runs`, `GET /api/v1/admin/jobs`, `GET /api/v1/admin/jobs/:id`, `PATCH /api/v1/admin/jobs/:id/review`, `GET /api/v1/admin/audit-logs` (`ADMIN` role required; secret/credential redaction + immutable `AdminAuditLog` trail)
-  - `GET /api/v1/ingestion/sources`, `GET /api/v1/ingestion/runs`
-  - `POST /api/v1/ingestion/sources/sync`, `POST /api/v1/ingestion/ingest` (service-token protected via `X-Ingestion-Token`)
+  - `GET /api/v1/ingestion/sources`, `GET /api/v1/ingestion/runs`, `GET /api/v1/ingestion/worker-status`
+  - `POST /api/v1/ingestion/sources/sync`, `POST /api/v1/ingestion/ingest`, `POST /api/v1/ingestion/heartbeat` (service-token protected via `X-Ingestion-Token`)
 
 New breaking API changes will be introduced under `/api/v2/*` while preserving `/api/v1/*` compatibility.
 

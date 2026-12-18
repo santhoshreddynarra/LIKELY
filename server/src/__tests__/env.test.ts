@@ -41,4 +41,24 @@ describe("parseEnv", () => {
       })
     ).toThrow(/Invalid environment configuration/);
   });
+
+  it("forces cookieSecure=true when COOKIE_SAME_SITE=none and disables rate limits by default in test", () => {
+    const crossOriginProd = parseEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://likely:pass@localhost:5432/likely_prod",
+      JWT_SECRET: TEST_JWT_SECRET,
+      COOKIE_SAME_SITE: "none",
+      COOKIE_SECURE: "false"
+    });
+    expect(crossOriginProd.cookieSameSite).toBe("none");
+    expect(crossOriginProd.cookieSecure).toBe(true);
+    expect(crossOriginProd.rateLimitEnabled).toBe(true);
+
+    const testEnv = parseEnv({
+      NODE_ENV: "test",
+      DATABASE_URL: "postgresql://likely:pass@localhost:5432/likely_dev",
+      JWT_SECRET: TEST_JWT_SECRET
+    });
+    expect(testEnv.rateLimitEnabled).toBe(false);
+  });
 });

@@ -178,6 +178,13 @@ Authorized `ADMIN` operators can monitor and manage platform operations at `/adm
 - **Source & Job Operations:** Supports viewing failed fetch logs, toggling sources active/paused, triggering guarded manual source retries, inspecting normalized job fields, and flagging/resolving inaccurate listings (`Job.needsReview` + `JobHistory` + automatic match recalculation).
 - **Secret Protection & Audit Logs:** `redactSensitiveJson` masks credentials, API keys, tokens, and URL userinfo across source configs and run metadata, while every administrative mutation writes an immutable entry to `AdminAuditLog`.
 
+### 13. Production Hardening, Privacy & Deployment (Phase 10)
+
+- **Security & Rate Limiting:** `helmet()` security headers, `TRUST_PROXY` support, strict CORS allowlists for Express & Socket.IO, Redis-backed + memory-fallback rate limiting (`429 RATE_LIMIT_EXCEEDED` + `RateLimit-*`/`Retry-After`), configurable cross-origin cookie attributes (`COOKIE_SAME_SITE`, `COOKIE_SECURE`), and private S3-compatible object storage (`S3PrivateObjectStorage`).
+- **Monitoring, Worker Health & Error Tracking:** Structured JSON Pino logs, optional Sentry Envelope error dispatch (`SENTRY_DSN`, `VITE_SENTRY_DSN`), React `ErrorBoundary`, and Python background worker daemon (`python -m ingestion.worker`) reporting heartbeats to `/api/v1/ingestion/heartbeat` and `/api/health`.
+- **Privacy, Consent & Account Erasure:** Explicit privacy/consent acceptance at signup (`/register`), JSON personal-data export (`/api/v1/auth/account/export`), and cascading account deletion including S3/local resume purge (`/api/v1/auth/account`).
+- **Deployment Blueprints & Backups:** Production configurations in [client/vercel.json](./client/vercel.json), [render.yaml](./render.yaml), and backup scripts in `./scripts/backup-db.sh` & `./scripts/restore-db.sh`.
+
 ---
 
 ## Testing & Verification
@@ -186,11 +193,14 @@ Authorized `ADMIN` operators can monitor and manage platform operations at `/adm
 # Typecheck all TypeScript workspaces
 npm run typecheck
 
-# Run backend & frontend unit tests
+# Run backend & frontend unit/integration/E2E/performance tests
 npm run test
 
-# Run Python ingestion unit tests
-python -m pytest ingestion/tests
+# Build production artifacts across shared, server, and client
+npm run build
+
+# Run Python ingestion, resume parser, and worker unit tests
+python -m pytest ingestion/tests -v
 ```
 
 ---
@@ -200,3 +210,7 @@ python -m pytest ingestion/tests
 - [Architecture Overview](./docs/architecture.md)
 - [API Conventions](./docs/api-conventions.md)
 - [Database & Migrations](./docs/database.md)
+- [Backup & Disaster Recovery](./docs/backup-and-recovery.md)
+- [Deployment Checklist](./docs/deployment-checklist.md)
+- [Known Limitations](./docs/known-limitations.md)
+- [Beta Launch Report](./docs/beta-launch-report.md)
