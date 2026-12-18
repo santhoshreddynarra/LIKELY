@@ -19,8 +19,8 @@ likely/
 
 - **Frontend (`client/`):** Design system tokens, wordmark, reusable UI components (`Navbar`, `Sidebar`, `Button`, `Input`, `Card`, `Badge`, `Modal`, `LoadingState`, `EmptyState`, `Toast`), public landing page, and an interactive Workspace Preview (`/workspace`) wired to live backend endpoints.
 - **Backend (`server/`):** Express 5 server with Zod-validated environment config, structured Pino logging, request ID correlation, Zod request validation middleware, centralized error handling, CORS, Socket.IO real-time foundation, BullMQ/Redis queue scaffolding, `/api/health`, and versioned `/api/v1/*` routes.
-- **Database (`server/prisma/`):** PostgreSQL schema modeled with Prisma covering all 13 core domain entities and relationships.
-- **Ingestion (`ingestion/`):** Modular Python `sources/`, `parsers/`, and `normalizers/` interfaces with unit tests ready for Phase 2 connector implementations.
+- **Database (`server/prisma/`):** PostgreSQL schema modeled with Prisma covering all 13 core domain entities, auth/onboarding metadata, source health, and job change/closure history.
+- **Ingestion (`ingestion/`):** Modular Python adapters (`greenhouse`, `lever`, `ashby`, `generic_careers` with BeautifulSoup & optional Playwright), `robots.txt` + rate-limit + retry HTTP client, configurable source registry (`ingestion/config/sources.json`), normalization into the canonical `Job` schema, and integration with Express `/api/v1/ingestion/*` endpoints.
 
 ## Assisted Application Philosophy
 

@@ -8,6 +8,8 @@
   - `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
   - `GET /api/v1/profile`, `PUT /api/v1/profile`, `PATCH /api/v1/profile`
   - `GET /api/v1/jobs`, `GET /api/v1/jobs/:identifier`
+  - `GET /api/v1/ingestion/sources`, `GET /api/v1/ingestion/runs`
+  - `POST /api/v1/ingestion/sources/sync`, `POST /api/v1/ingestion/ingest` (service-token protected via `X-Ingestion-Token`)
 
 New breaking API changes will be introduced under `/api/v2/*` while preserving `/api/v1/*` compatibility.
 

@@ -115,6 +115,27 @@ npm run dev:client
 curl http://localhost:4000/api/health
 ```
 
+### 7. Run Job Discovery Ingestion (Phase 3)
+
+Install Python dependencies (`httpx`, `beautifulsoup4`, `lxml`, `tenacity`, `playwright`, `python-dotenv`):
+
+```bash
+pip install -r ingestion/requirements.txt
+```
+
+With the backend running and `INGESTION_API_KEY` set in `.env`:
+
+```bash
+# Sync configured sources into PostgreSQL
+python -m ingestion.runner --sync-only
+
+# Dry-run fetch and normalize one source
+python -m ingestion.runner --dry-run --source razorpay-greenhouse
+
+# Fetch, normalize, deduplicate, and store active sources via the Node API
+python -m ingestion.runner
+```
+
 ---
 
 ## Testing & Verification
