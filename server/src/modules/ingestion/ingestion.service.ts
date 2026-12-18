@@ -7,6 +7,7 @@ import type {
 import type { JobSource, Prisma } from "@prisma/client";
 import { getPrismaClient } from "../../config/prisma";
 import { NotFoundError } from "../../utils/appError";
+import { enqueueIngestedJobsForAlerts } from "../alerts/alerts.queue";
 import { recalculateMatchesForJobs } from "../matching/matching.service";
 import type {
   IngestBatchBody,
@@ -337,6 +338,7 @@ export async function processIngestionBatch(
   let itemsSkipped = 0;
 
   const changedJobIds: string[] = [];
+  const newlyCreatedJobIds: string[] = [];
   const seenExternalIds = new Set<string>();
   const seenCanonicalUrls = new Set<string>();
 
@@ -465,6 +467,7 @@ export async function processIngestionBatch(
 
         itemsCreated += 1;
         changedJobIds.push(created.id);
+        newlyCreatedJobIds.push(created.id);
         continue;
       }
 
@@ -640,6 +643,7 @@ export async function processIngestionBatch(
   });
 
   await recalculateMatchesForJobs(changedJobIds);
+  await enqueueIngestedJobsForAlerts(newlyCreatedJobIds);
 
   return result;
 }

@@ -4,6 +4,10 @@ import { getEnv } from "./config/env";
 import { getLogger } from "./config/logger";
 import { disconnectPrisma, getPrismaClient } from "./config/prisma";
 import { disconnectRedis } from "./config/redis";
+import {
+  closeNotificationWorker,
+  startNotificationWorker
+} from "./modules/alerts/alerts.queue";
 import { closeAllQueues } from "./services/queue";
 import { closeSocketServer, initializeSocketServer } from "./services/socket";
 
@@ -14,6 +18,7 @@ async function bootstrap(): Promise<void> {
   const httpServer = http.createServer(app);
 
   initializeSocketServer(httpServer);
+  startNotificationWorker();
 
   const prisma = getPrismaClient();
   try {
@@ -42,6 +47,7 @@ async function bootstrap(): Promise<void> {
     httpServer.close(async () => {
       await Promise.all([
         closeSocketServer(),
+        closeNotificationWorker(),
         closeAllQueues(),
         disconnectRedis(),
         disconnectPrisma()
