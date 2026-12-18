@@ -1,0 +1,51 @@
+# Likely — API Conventions
+
+## Versioning Convention
+
+- **Platform health check:** `GET /api/health` (unversioned infrastructure probe)
+- **Versioned domain endpoints:** `/api/v1/*` (for example `GET /api/v1/jobs`, `GET /api/v1/jobs/:identifier`, `GET /api/v1/health`)
+
+New breaking API changes will be introduced under `/api/v2/*` while preserving `/api/v1/*` compatibility.
+
+## Standard Response Envelope
+
+All responses implement the contracts exported by `@likely/shared`:
+
+### Success Response
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": {
+    "page": 1,
+    "limit": 12,
+    "total": 4,
+    "totalPages": 1
+  },
+  "requestId": "5d29a4f8-..."
+}
+```
+
+### Error Response
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed",
+    "details": [
+      {
+        "location": "query",
+        "path": "limit",
+        "message": "Number must be less than or equal to 50"
+      }
+    ]
+  },
+  "requestId": "5d29a4f8-..."
+}
+```
+
+## Request Validation & Correlation
+
+- Every incoming request receives an `X-Request-Id` response header (reusing an incoming `X-Request-Id` header if supplied or generating a UUID).
+- Route `body`, `query`, and `params` are validated via `validateRequest` using Zod schemas prior to controller execution.

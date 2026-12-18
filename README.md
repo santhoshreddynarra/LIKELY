@@ -1,0 +1,139 @@
+# Likely
+
+> **Your next opportunity, found.**
+
+Likely is a production-oriented Indian internship and fresher-job discovery platform that helps college students and recent graduates discover relevant openings, verify academic eligibility upfront, align their resumes, receive timely alerts, and submit **assisted applications** themselves.
+
+---
+
+## Repository Structure
+
+```text
+likely/
+  client/          # React + TypeScript + Vite + Tailwind CSS v4 frontend
+  server/          # Node.js + Express + TypeScript + Prisma + BullMQ + Socket.IO API
+    src/
+      config/      # Zod-validated env, Pino logger, Prisma & Redis clients
+      middleware/  # Request ID context, Zod validation, centralized error handling
+      modules/     # Health and v1 API modules
+      services/    # Socket.IO and BullMQ queue scaffolding
+      utils/       # Reusable API response builders and error classes
+    prisma/        # PostgreSQL schema, migrations, and dev seed script
+  ingestion/       # Python foundation (sources, parsers, normalizers, pytest suite)
+  shared/          # Shared TypeScript contracts (@likely/shared)
+  docs/            # Architecture, API conventions, and database docs
+  docker-compose.yml
+  .env.example
+```
+
+---
+
+## Prerequisites
+
+- **Node.js** >= 20 and **npm** >= 10
+- **Python** >= 3.11 (for `ingestion/`)
+- **Docker & Docker Compose** (or local PostgreSQL 16 + Redis 7 instances)
+
+---
+
+## Local Setup
+
+### 1. Configure Environment Variables
+
+Copy `.env.example` to `.env` at the repository root (and optionally customize credentials if not using the Docker Compose defaults):
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+### 2. Start PostgreSQL & Redis Infrastructure
+
+```bash
+docker compose up -d
+```
+
+Verify both services are healthy:
+
+```bash
+docker compose ps
+```
+
+### 3. Install Dependencies & Build Shared Types
+
+```bash
+npm install
+npm run build --workspace=shared
+```
+
+### 4. Database Setup, Migrations & Seed
+
+Generate the Prisma client and apply the initial PostgreSQL migration:
+
+```bash
+npm run db:generate
+npm run db:migrate --workspace=server -- --name init
+```
+
+Optionally seed sample development opportunities for the discovery preview:
+
+```bash
+npm run db:seed
+```
+
+> **Note on migrations:** To apply already-committed migrations in staging/production without creating new migration files, run:
+> ```bash
+> npm run db:migrate:deploy --workspace=server
+> ```
+
+### 5. Run Backend & Frontend
+
+Run both servers together from the root:
+
+```bash
+npm run dev
+```
+
+Or run them individually:
+
+```bash
+# Backend API (http://localhost:4000)
+npm run dev:server
+
+# Frontend Vite App (http://localhost:5173)
+npm run dev:client
+```
+
+### 6. Verify Health Endpoint
+
+```bash
+curl http://localhost:4000/api/health
+```
+
+---
+
+## Testing & Verification
+
+```bash
+# Typecheck all TypeScript workspaces
+npm run typecheck
+
+# Run backend & frontend unit tests
+npm run test
+
+# Run Python ingestion unit tests
+python -m pytest ingestion/tests
+```
+
+---
+
+## Documentation
+
+- [Architecture Overview](./docs/architecture.md)
+- [API Conventions](./docs/api-conventions.md)
+- [Database & Migrations](./docs/database.md)
