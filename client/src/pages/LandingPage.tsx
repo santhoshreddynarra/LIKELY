@@ -166,20 +166,20 @@ export function LandingPage() {
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link to="/workspace">
+                <Link to="/register">
                   <Button
                     size="lg"
                     variant="primary"
                     rightIcon={<ArrowRight className="h-4 w-4" />}
                   >
-                    Explore Discovery Workspace
+                    Create Student Account
                   </Button>
                 </Link>
-                <a href="#how-it-works">
+                <Link to="/workspace">
                   <Button size="lg" variant="outline">
-                    See how Likely works
+                    Explore Discovery Preview
                   </Button>
-                </a>
+                </Link>
               </div>
 
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-6 text-xs font-medium text-ink-secondary">

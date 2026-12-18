@@ -1,20 +1,42 @@
 import type {
+  ApiErrorResponse,
   ApiSuccessResponse,
   HealthCheckPayload,
   JobListQuery,
-  JobSummary
+  JobSummary,
+  LoginRequest,
+  RegisterRequest,
+  StudentAccountPayload,
+  UpdateProfileAndOnboardingRequest
 } from "@likely/shared";
-import axios from "axios";
+import axios, { AxiosError } from "axios";
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 export const apiClient = axios.create({
   baseURL,
   timeout: 10000,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json"
   }
 });
+
+export function extractApiErrorMessage(
+  err: unknown,
+  fallback = "Something went wrong. Please try again."
+): string {
+  if (err instanceof AxiosError) {
+    const data = err.response?.data as ApiErrorResponse | undefined;
+    if (data?.error?.message) {
+      return data.error.message;
+    }
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return fallback;
+}
 
 export async function fetchHealthStatus(): Promise<HealthCheckPayload> {
   const response = await apiClient.get<ApiSuccessResponse<HealthCheckPayload>>(
@@ -39,5 +61,43 @@ export async function fetchJobByIdentifier(
   const response = await apiClient.get<ApiSuccessResponse<JobSummary>>(
     `/v1/jobs/${encodeURIComponent(identifier)}`
   );
+  return response.data.data;
+}
+
+export async function registerAccount(
+  payload: RegisterRequest
+): Promise<StudentAccountPayload> {
+  const response = await apiClient.post<
+    ApiSuccessResponse<StudentAccountPayload>
+  >("/v1/auth/register", payload);
+  return response.data.data;
+}
+
+export async function loginAccount(
+  payload: LoginRequest
+): Promise<StudentAccountPayload> {
+  const response = await apiClient.post<
+    ApiSuccessResponse<StudentAccountPayload>
+  >("/v1/auth/login", payload);
+  return response.data.data;
+}
+
+export async function logoutAccount(): Promise<void> {
+  await apiClient.post("/v1/auth/logout");
+}
+
+export async function fetchCurrentAccount(): Promise<StudentAccountPayload> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<StudentAccountPayload>
+  >("/v1/auth/me");
+  return response.data.data;
+}
+
+export async function updateStudentProfile(
+  payload: UpdateProfileAndOnboardingRequest
+): Promise<StudentAccountPayload> {
+  const response = await apiClient.patch<
+    ApiSuccessResponse<StudentAccountPayload>
+  >("/v1/profile", payload);
   return response.data.data;
 }

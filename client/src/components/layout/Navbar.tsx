@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowRight, Menu, X } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { ArrowRight, LogOut, Menu, User, X } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LikelyWordmark } from "@/components/brand/LikelyWordmark";
 import { Button } from "@/components/ui/Button";
+import { useOptionalAuth } from "@/features/auth/AuthContext";
 
 interface NavbarProps {
   onOpenMobileSidebar?: () => void;
@@ -15,7 +16,19 @@ export function Navbar({
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const auth = useOptionalAuth();
+
   const isWorkspace = location.pathname.startsWith("/workspace");
+  const isDashboard = location.pathname.startsWith("/dashboard");
+  const isAuthenticated = Boolean(auth?.isAuthenticated && auth.user);
+
+  const handleLogout = async () => {
+    if (!auth) return;
+    await auth.logout();
+    setMobileMenuOpen(false);
+    navigate("/login", { replace: true });
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-canvas/95 backdrop-blur-xs">
@@ -60,25 +73,58 @@ export function Navbar({
           >
             Workspace
           </Link>
+          {isAuthenticated ? (
+            <Link
+              to="/dashboard"
+              className={
+                isDashboard
+                  ? "text-accent font-semibold"
+                  : "hover:text-ink transition-colors"
+              }
+            >
+              Dashboard
+            </Link>
+          ) : null}
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
-          {isWorkspace ? (
-            <Link to="/">
-              <Button variant="outline" size="sm">
-                Back to overview
-              </Button>
-            </Link>
-          ) : (
-            <Link to="/workspace">
+          {isAuthenticated && auth?.user ? (
+            <>
+              <Link to="/profile">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<User className="h-3.5 w-3.5" />}
+                >
+                  {auth.user.fullName.split(" ")[0]}
+                </Button>
+              </Link>
               <Button
-                variant="primary"
+                variant="ghost"
                 size="sm"
-                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                onClick={handleLogout}
+                leftIcon={<LogOut className="h-3.5 w-3.5" />}
               >
-                Open Workspace Preview
+                Sign out
               </Button>
-            </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/login">
+                <Button variant="ghost" size="sm">
+                  Sign in
+                </Button>
+              </Link>
+              <Link to="/register">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                >
+                  Get started
+                </Button>
+              </Link>
+            </>
           )}
         </div>
 
@@ -124,17 +170,55 @@ export function Navbar({
             <Link
               to="/workspace"
               onClick={() => setMobileMenuOpen(false)}
-              className="pt-1"
+              className="py-1 hover:text-ink"
             >
-              <Button
-                variant="primary"
-                size="md"
-                className="w-full"
-                rightIcon={<ArrowRight className="h-4 w-4" />}
-              >
-                Open Workspace Preview
-              </Button>
+              Workspace
             </Link>
+
+            {isAuthenticated ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-1 text-accent font-semibold"
+                >
+                  Dashboard
+                </Link>
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-1 hover:text-ink"
+                >
+                  Edit Profile
+                </Link>
+                <Button
+                  variant="outline"
+                  size="md"
+                  onClick={handleLogout}
+                  className="w-full"
+                >
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <div className="flex flex-col gap-2 pt-1">
+                <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
+                  <Button variant="outline" size="md" className="w-full">
+                    Sign in
+                  </Button>
+                </Link>
+                <Link to="/register" onClick={() => setMobileMenuOpen(false)}>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    className="w-full"
+                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                  >
+                    Get started
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       ) : null}
