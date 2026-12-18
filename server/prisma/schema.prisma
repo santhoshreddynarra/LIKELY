@@ -229,6 +229,12 @@ model Job {
 
   @@unique([sourceId, externalId])
   @@index([status, opportunityType, workMode])
+  @@index([status, postedAt(sort: Desc)])
+  @@index([status, location])
+  @@index([status, stipendMin])
+  @@index([eligibleGradYears], type: Gin)
+  @@index([eligibleBranches], type: Gin)
+  @@index([eligibleDegrees], type: Gin)
   @@index([canonicalUrl])
   @@index([companyId])
   @@index([deadlineAt])
@@ -259,6 +265,7 @@ model SavedJob {
   job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@unique([userId, jobId])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model Application {

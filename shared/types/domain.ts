@@ -84,9 +84,13 @@ export interface JobSummary {
   applyUrl: string;
   deadlineAt: string | null;
   postedAt: string | null;
+  createdAt?: string;
+  isSaved?: boolean;
   company: CompanySummary;
   skills: JobSkillSummary[];
 }
+
+export type JobSortOption = "recent" | "relevance";
 
 export interface JobListQuery {
   page?: number;
@@ -95,9 +99,26 @@ export interface JobListQuery {
   opportunityType?: OpportunityType;
   workMode?: WorkMode;
   status?: JobStatus;
+  sourceSlug?: string;
   location?: string;
   gradYear?: number;
+  degree?: string;
   branch?: string;
+  skills?: string;
+  minStipendInr?: number;
+  minCtcLpa?: number;
+  hasCompensation?: boolean;
+  postedWithinDays?: number;
+  savedOnly?: boolean;
+  sort?: JobSortOption;
+}
+
+export interface SavedJobSummary {
+  id: string;
+  jobId: string;
+  notes: string | null;
+  createdAt: string;
+  job: JobSummary;
 }
 
 export interface JobSourceSummary {
