@@ -18,12 +18,12 @@ export type SourceHealthStatus = "UNKNOWN" | "HEALTHY" | "DEGRADED" | "FAILING";
 export type FetchRunStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
 
 export type ApplicationStatus =
+  | "INTERESTED"
   | "SAVED"
-  | "REVIEWING"
-  | "READY_TO_SUBMIT"
-  | "SUBMITTED"
-  | "INTERVIEWING"
-  | "OFFERED"
+  | "APPLIED"
+  | "ONLINE_ASSESSMENT"
+  | "INTERVIEW"
+  | "SELECTED"
   | "REJECTED"
   | "WITHDRAWN";
 
@@ -535,4 +535,141 @@ export interface UpdateProfileAndOnboardingRequest {
   maxAlertsPerDay?: number;
   onboardingStep?: number;
   onboardingCompleted?: boolean;
+}
+
+export type PortalSupportLevel =
+  | "GREENHOUSE_API_SCHEMA"
+  | "LEVER_SCHEMA"
+  | "PUBLIC_FORM_INSPECTED"
+  | "MANUAL_ASSISTED";
+
+export type ApplicationQuestionType =
+  | "TEXT"
+  | "TEXTAREA"
+  | "SELECT"
+  | "BOOLEAN"
+  | "URL"
+  | "EMAIL"
+  | "NUMBER";
+
+export type ApplicationQuestionSource =
+  | "GREENHOUSE"
+  | "LEVER"
+  | "HTML_FORM"
+  | "PREPARATION"
+  | "CUSTOM";
+
+export interface ApplicationQuestionDraft {
+  id: string;
+  prompt: string;
+  fieldName: string;
+  type: ApplicationQuestionType;
+  required: boolean;
+  options: string[];
+  source: ApplicationQuestionSource;
+  answer: string;
+  approved: boolean;
+  editedByUser: boolean;
+  usedFacts: string[];
+  missingFacts: string[];
+}
+
+export interface ResumeCandidateScore {
+  resumeId: string;
+  title: string;
+  fileName: string;
+  isPrimary: boolean;
+  matchScore: number;
+  eligibilityStatus: EligibilityStatus;
+  matchedSkills: string[];
+  reason: string;
+}
+
+export interface AutofillFieldMapping {
+  fieldName: string;
+  label: string;
+  value: string;
+  approved: boolean;
+  source: string;
+}
+
+export interface AutofillBundle {
+  portalSupportLevel: PortalSupportLevel;
+  supported: boolean;
+  portalUrl: string;
+  compatibilityNotice: string;
+  safetyGuarantee: string;
+  prefillUrl: string | null;
+  fieldMappings: AutofillFieldMapping[];
+}
+
+export interface ApplicationHistoryEntry {
+  id: string;
+  applicationId: string;
+  previousStatus: ApplicationStatus | null;
+  nextStatus: ApplicationStatus;
+  action: string;
+  note: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ApplicationSummary {
+  id: string;
+  userId: string;
+  jobId: string;
+  resumeId: string | null;
+  recommendedResumeId: string | null;
+  status: ApplicationStatus;
+  portalSupportLevel: PortalSupportLevel;
+  portalCompatibilityNote: string | null;
+  questions: ApplicationQuestionDraft[];
+  allAnswersApproved: boolean;
+  autofill: AutofillBundle | null;
+  externalApplyUrl: string;
+  portalOpenedAt: string | null;
+  appliedAt: string | null;
+  statusUpdatedAt: string;
+  notes: string | null;
+  job: JobSummary;
+  resumeCandidates: ResumeCandidateScore[];
+  history: ApplicationHistoryEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApplicationListResponse {
+  applications: ApplicationSummary[];
+  countsByStatus: Record<ApplicationStatus, number>;
+}
+
+export interface PrepareApplicationRequest {
+  jobId: string;
+  resumeId?: string;
+  initialStatus?: "INTERESTED" | "SAVED";
+  allowExternalFetch?: boolean;
+}
+
+export interface UpdateApplicationRequest {
+  status?: ApplicationStatus;
+  resumeId?: string | null;
+  notes?: string | null;
+  recordPortalOpen?: boolean;
+  confirmManualSubmission?: boolean;
+  statusNote?: string;
+}
+
+export interface UpdateApplicationAnswersRequest {
+  answers: Array<{
+    questionId: string;
+    answer?: string;
+    approved?: boolean;
+  }>;
+  approveAll?: boolean;
+}
+
+export interface AddCustomQuestionRequest {
+  prompt: string;
+  type?: ApplicationQuestionType;
+  required?: boolean;
 }

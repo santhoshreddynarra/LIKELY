@@ -53,12 +53,12 @@ enum FetchRunStatus {
 }
 
 enum ApplicationStatus {
+  INTERESTED
   SAVED
-  REVIEWING
-  READY_TO_SUBMIT
-  SUBMITTED
-  INTERVIEWING
-  OFFERED
+  APPLIED
+  ONLINE_ASSESSMENT
+  INTERVIEW
+  SELECTED
   REJECTED
   WITHDRAWN
 }
@@ -127,8 +127,9 @@ model User {
   applications  Application[]
   notifications Notification[]
   preference    UserPreference?
-  jobMatches    JobMatch[]
-  savedSearches SavedSearch[]
+  jobMatches         JobMatch[]
+  savedSearches      SavedSearch[]
+  applicationHistory ApplicationHistory[]
 }
 
 model StudentProfile {
@@ -311,24 +312,53 @@ model SavedJob {
 }
 
 model Application {
-  id                String            @id @default(cuid())
-  userId            String
-  jobId             String
-  resumeId          String?
-  status            ApplicationStatus @default(SAVED)
-  assistedChecklist Json?
-  externalApplyUrl  String
-  appliedAt         DateTime?
-  notes             String?           @db.Text
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  id                      String            @id @default(cuid())
+  userId                  String
+  jobId                   String
+  resumeId                String?
+  recommendedResumeId     String?
+  status                  ApplicationStatus @default(INTERESTED)
+  assistedChecklist       Json?
+  portalSupportLevel      String            @default("MANUAL_ASSISTED")
+  portalCompatibilityNote String?           @db.Text
+  extractedQuestions      Json?
+  draftAnswers            Json?
+  autofillPayload         Json?
+  allAnswersApproved      Boolean           @default(false)
+  externalApplyUrl        String
+  portalOpenedAt          DateTime?
+  appliedAt               DateTime?
+  statusUpdatedAt         DateTime          @default(now())
+  notes                   String?           @db.Text
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
 
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  job    Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  resume Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  user    User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job     Job                  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resume  Resume?              @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  history ApplicationHistory[]
 
   @@unique([userId, jobId])
   @@index([userId, status])
+  @@index([userId, updatedAt(sort: Desc)])
+}
+
+model ApplicationHistory {
+  id             String             @id @default(cuid())
+  applicationId  String
+  userId         String
+  previousStatus ApplicationStatus?
+  nextStatus     ApplicationStatus
+  action         String
+  note           String?            @db.Text
+  metadata       Json?
+  createdAt      DateTime           @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model Notification {
