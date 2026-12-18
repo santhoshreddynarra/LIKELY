@@ -25,6 +25,7 @@ enum WorkMode {
 
 enum JobStatus {
   ACTIVE
+  POSSIBLY_CLOSED
   EXPIRED
   ARCHIVED
   DRAFT
@@ -35,6 +36,13 @@ enum SourceType {
   JOB_BOARD
   ATS_FEED
   MANUAL
+}
+
+enum SourceHealthStatus {
+  UNKNOWN
+  HEALTHY
+  DEGRADED
+  FAILING
 }
 
 enum FetchRunStatus {
@@ -65,6 +73,7 @@ enum NotificationType {
 enum JobHistoryAction {
   CREATED
   UPDATED
+  MARKED_POSSIBLY_CLOSED
   EXPIRED
   REOPENED
   ARCHIVED
@@ -152,15 +161,23 @@ model Company {
 }
 
 model JobSource {
-  id            String     @id @default(cuid())
-  name          String
-  slug          String     @unique
-  sourceType    SourceType
-  baseUrl       String
-  isActive      Boolean    @default(true)
-  lastFetchedAt DateTime?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id                  String             @id @default(cuid())
+  name                String
+  slug                String             @unique
+  sourceType          SourceType
+  adapterType         String             @default("generic")
+  baseUrl             String
+  isActive            Boolean            @default(true)
+  healthStatus        SourceHealthStatus @default(UNKNOWN)
+  consecutiveFailures Int                @default(0)
+  lastFetchedAt       DateTime?
+  lastSuccessAt       DateTime?
+  lastErrorMessage    String?            @db.Text
+  rateLimitMs         Int                @default(1000)
+  respectRobotsTxt    Boolean            @default(true)
+  config              Json?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
 
   jobs      Job[]
   fetchRuns FetchRun[]
@@ -193,6 +210,10 @@ model Job {
   eligibleGradYears Int[]           @default([])
   description       String          @db.Text
   eligibilityNotes  String?         @db.Text
+  contentHash       String?
+  lastSeenAt        DateTime?
+  missingRunCount   Int             @default(0)
+  closedAt          DateTime?
   deadlineAt        DateTime?
   postedAt          DateTime?
   createdAt         DateTime        @default(now())
@@ -208,6 +229,7 @@ model Job {
 
   @@unique([sourceId, externalId])
   @@index([status, opportunityType, workMode])
+  @@index([canonicalUrl])
   @@index([companyId])
   @@index([deadlineAt])
 }
@@ -297,17 +319,20 @@ model UserPreference {
 }
 
 model FetchRun {
-  id           String         @id @default(cuid())
-  sourceId     String
-  status       FetchRunStatus @default(PENDING)
-  startedAt    DateTime       @default(now())
-  finishedAt   DateTime?
-  itemsFound   Int            @default(0)
-  itemsCreated Int            @default(0)
-  itemsUpdated Int            @default(0)
-  errorMessage String?        @db.Text
-  metadata     Json?
-  createdAt    DateTime       @default(now())
+  id                String         @id @default(cuid())
+  sourceId          String
+  status            FetchRunStatus @default(PENDING)
+  startedAt         DateTime       @default(now())
+  finishedAt        DateTime?
+  durationMs        Int?
+  itemsFound        Int            @default(0)
+  itemsCreated      Int            @default(0)
+  itemsUpdated      Int            @default(0)
+  itemsMarkedClosed Int            @default(0)
+  itemsSkipped      Int            @default(0)
+  errorMessage      String?        @db.Text
+  metadata          Json?
+  createdAt         DateTime       @default(now())
 
   source JobSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
 

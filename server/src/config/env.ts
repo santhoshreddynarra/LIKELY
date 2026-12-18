@@ -24,7 +24,8 @@ const envSchema = z.object({
   COOKIE_SECURE: z
     .enum(["true", "false"])
     .optional()
-    .transform((val) => (val === undefined ? undefined : val === "true"))
+    .transform((val) => (val === undefined ? undefined : val === "true")),
+  INGESTION_API_KEY: z.string().min(16).optional().or(z.literal(""))
 });
 
 export type AppEnv = Omit<z.infer<typeof envSchema>, "COOKIE_SECURE"> & {
@@ -61,6 +62,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     JWT_SECRET: parsed.data.JWT_SECRET,
     JWT_EXPIRES_IN: parsed.data.JWT_EXPIRES_IN,
     AUTH_COOKIE_NAME: parsed.data.AUTH_COOKIE_NAME,
+    INGESTION_API_KEY: parsed.data.INGESTION_API_KEY || undefined,
     corsOriginsList,
     cookieSecure
   };

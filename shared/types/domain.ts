@@ -4,9 +4,16 @@ export type OpportunityType = "INTERNSHIP" | "FRESHER_JOB";
 
 export type WorkMode = "ONSITE" | "HYBRID" | "REMOTE";
 
-export type JobStatus = "ACTIVE" | "EXPIRED" | "ARCHIVED" | "DRAFT";
+export type JobStatus =
+  | "ACTIVE"
+  | "POSSIBLY_CLOSED"
+  | "EXPIRED"
+  | "ARCHIVED"
+  | "DRAFT";
 
 export type SourceType = "COMPANY_CAREERS" | "JOB_BOARD" | "ATS_FEED" | "MANUAL";
+
+export type SourceHealthStatus = "UNKNOWN" | "HEALTHY" | "DEGRADED" | "FAILING";
 
 export type FetchRunStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
 
@@ -29,6 +36,7 @@ export type NotificationType =
 export type JobHistoryAction =
   | "CREATED"
   | "UPDATED"
+  | "MARKED_POSSIBLY_CLOSED"
   | "EXPIRED"
   | "REOPENED"
   | "ARCHIVED";
@@ -86,9 +94,49 @@ export interface JobListQuery {
   search?: string;
   opportunityType?: OpportunityType;
   workMode?: WorkMode;
+  status?: JobStatus;
   location?: string;
   gradYear?: number;
   branch?: string;
+}
+
+export interface JobSourceSummary {
+  id: string;
+  name: string;
+  slug: string;
+  sourceType: SourceType;
+  adapterType: string;
+  baseUrl: string;
+  isActive: boolean;
+  healthStatus: SourceHealthStatus;
+  consecutiveFailures: number;
+  lastFetchedAt: string | null;
+  lastSuccessAt: string | null;
+  lastErrorMessage: string | null;
+  rateLimitMs: number;
+  respectRobotsTxt: boolean;
+}
+
+export interface FetchRunSummary {
+  id: string;
+  sourceId: string;
+  sourceSlug?: string;
+  sourceName?: string;
+  status: FetchRunStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  durationMs: number | null;
+  itemsFound: number;
+  itemsCreated: number;
+  itemsUpdated: number;
+  itemsMarkedClosed: number;
+  itemsSkipped: number;
+  errorMessage: string | null;
+}
+
+export interface IngestionBatchResult {
+  fetchRun: FetchRunSummary;
+  source: JobSourceSummary;
 }
 
 export interface StudentProfileSummary {
