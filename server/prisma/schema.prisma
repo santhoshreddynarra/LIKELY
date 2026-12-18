@@ -94,6 +94,20 @@ enum EligibilityStatus {
   UNKNOWN
 }
 
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  TELEGRAM
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+  RATE_LIMITED
+}
+
 model User {
   id                    String    @id @default(cuid())
   email                 String    @unique
@@ -114,6 +128,7 @@ model User {
   notifications Notification[]
   preference    UserPreference?
   jobMatches    JobMatch[]
+  savedSearches SavedSearch[]
 }
 
 model StudentProfile {
@@ -317,37 +332,87 @@ model Application {
 }
 
 model Notification {
-  id        String           @id @default(cuid())
-  userId    String
-  jobId     String?
-  type      NotificationType
-  title     String
-  body      String           @db.Text
-  isRead    Boolean          @default(false)
-  readAt    DateTime?
-  metadata  Json?
-  createdAt DateTime         @default(now())
+  id                String                 @id @default(cuid())
+  userId            String
+  jobId             String?
+  savedSearchId     String?
+  type              NotificationType
+  title             String
+  body              String                 @db.Text
+  dedupeKey         String?                @unique
+  matchScore        Int?
+  eligibilityStatus EligibilityStatus?
+  isRead            Boolean                @default(false)
+  readAt            DateTime?
+  metadata          Json?
+  createdAt         DateTime               @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  job  Job? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job         Job?                   @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  savedSearch SavedSearch?           @relation(fields: [savedSearchId], references: [id], onDelete: SetNull)
+  deliveries  NotificationDelivery[]
 
   @@index([userId, isRead, createdAt])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model NotificationDelivery {
+  id                String              @id @default(cuid())
+  notificationId    String
+  channel           NotificationChannel
+  status            DeliveryStatus      @default(PENDING)
+  attempts          Int                 @default(0)
+  lastError         String?             @db.Text
+  providerMessageId String?
+  sentAt            DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+  @@index([status, createdAt])
+}
+
+model SavedSearch {
+  id              String         @id @default(cuid())
+  userId          String
+  name            String
+  queryFilters    Json
+  alertsEnabled   Boolean        @default(true)
+  minMatchScore   Int?
+  gradYears       Int[]          @default([])
+  lastTriggeredAt DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([userId, alertsEnabled])
 }
 
 model UserPreference {
-  id                    String            @id @default(cuid())
-  userId                String            @unique
-  preferredRoles        String[]          @default([])
-  preferredTypes        OpportunityType[] @default([])
-  preferredWorkModes    WorkMode[]        @default([])
-  preferredLocations    String[]          @default([])
-  minStipendInr         Int?
-  minCtcLpa             Float?
-  emailAlertsEnabled    Boolean           @default(true)
-  realtimeAlertsEnabled Boolean           @default(true)
-  digestFrequency       String            @default("DAILY")
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  id                            String            @id @default(cuid())
+  userId                        String            @unique
+  preferredRoles                String[]          @default([])
+  preferredTypes                OpportunityType[] @default([])
+  preferredWorkModes            WorkMode[]        @default([])
+  preferredLocations            String[]          @default([])
+  minStipendInr                 Int?
+  minCtcLpa                     Float?
+  emailAlertsEnabled            Boolean           @default(true)
+  realtimeAlertsEnabled         Boolean           @default(true)
+  digestFrequency               String            @default("DAILY")
+  minMatchScore                 Int               @default(65)
+  alertGradYears                Int[]             @default([])
+  includePossiblyEligibleAlerts Boolean           @default(true)
+  telegramAlertsEnabled         Boolean           @default(false)
+  telegramChatId                String?
+  telegramOptedInAt             DateTime?
+  maxAlertsPerDay               Int               @default(10)
+  createdAt                     DateTime          @default(now())
+  updatedAt                     DateTime          @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

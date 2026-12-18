@@ -34,7 +34,17 @@ const envSchema = z.object({
   S3_REGION: z.string().default("ap-south-1"),
   S3_ENDPOINT: z.string().optional().or(z.literal("")),
   S3_ACCESS_KEY_ID: z.string().optional().or(z.literal("")),
-  S3_SECRET_ACCESS_KEY: z.string().optional().or(z.literal(""))
+  S3_SECRET_ACCESS_KEY: z.string().optional().or(z.literal("")),
+  ALERTS_ENABLED: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((val) => (val === undefined ? true : val === "true")),
+  TELEGRAM_BOT_TOKEN: z.string().optional().or(z.literal("")),
+  SMTP_HOST: z.string().optional().or(z.literal("")),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_USER: z.string().optional().or(z.literal("")),
+  SMTP_PASS: z.string().optional().or(z.literal("")),
+  SMTP_FROM: z.string().default("alerts@likely.invalid")
 });
 
 export type AppEnv = Omit<z.infer<typeof envSchema>, "COOKIE_SECURE"> & {
@@ -81,6 +91,13 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     S3_ENDPOINT: parsed.data.S3_ENDPOINT || undefined,
     S3_ACCESS_KEY_ID: parsed.data.S3_ACCESS_KEY_ID || undefined,
     S3_SECRET_ACCESS_KEY: parsed.data.S3_SECRET_ACCESS_KEY || undefined,
+    ALERTS_ENABLED: parsed.data.ALERTS_ENABLED,
+    TELEGRAM_BOT_TOKEN: parsed.data.TELEGRAM_BOT_TOKEN || undefined,
+    SMTP_HOST: parsed.data.SMTP_HOST || undefined,
+    SMTP_PORT: parsed.data.SMTP_PORT,
+    SMTP_USER: parsed.data.SMTP_USER || undefined,
+    SMTP_PASS: parsed.data.SMTP_PASS || undefined,
+    SMTP_FROM: parsed.data.SMTP_FROM,
     corsOriginsList,
     cookieSecure
   };

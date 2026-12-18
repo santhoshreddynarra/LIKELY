@@ -89,6 +89,27 @@ export async function updateStudentProfileByUserId(
       : {}),
     ...(input.digestFrequency !== undefined
       ? { digestFrequency: input.digestFrequency }
+      : {}),
+    ...(input.minMatchScore !== undefined
+      ? { minMatchScore: input.minMatchScore }
+      : {}),
+    ...(input.alertGradYears !== undefined
+      ? { alertGradYears: input.alertGradYears }
+      : {}),
+    ...(input.includePossiblyEligibleAlerts !== undefined
+      ? { includePossiblyEligibleAlerts: input.includePossiblyEligibleAlerts }
+      : {}),
+    ...(input.telegramAlertsEnabled !== undefined
+      ? {
+          telegramAlertsEnabled: input.telegramAlertsEnabled,
+          telegramOptedInAt: input.telegramAlertsEnabled ? new Date() : null
+        }
+      : {}),
+    ...(input.telegramChatId !== undefined
+      ? { telegramChatId: input.telegramChatId }
+      : {}),
+    ...(input.maxAlertsPerDay !== undefined
+      ? { maxAlertsPerDay: input.maxAlertsPerDay }
       : {})
   };
 
@@ -132,7 +153,15 @@ export async function updateStudentProfileByUserId(
           minCtcLpa: input.minCtcLpa ?? null,
           emailAlertsEnabled: input.emailAlertsEnabled ?? true,
           realtimeAlertsEnabled: input.realtimeAlertsEnabled ?? true,
-          digestFrequency: input.digestFrequency ?? "DAILY"
+          digestFrequency: input.digestFrequency ?? "DAILY",
+          minMatchScore: input.minMatchScore ?? 65,
+          alertGradYears: input.alertGradYears ?? [],
+          includePossiblyEligibleAlerts:
+            input.includePossiblyEligibleAlerts ?? true,
+          telegramAlertsEnabled: input.telegramAlertsEnabled ?? false,
+          telegramChatId: input.telegramChatId ?? null,
+          telegramOptedInAt: input.telegramAlertsEnabled ? new Date() : null,
+          maxAlertsPerDay: input.maxAlertsPerDay ?? 10
         },
         update: preferenceData
       });

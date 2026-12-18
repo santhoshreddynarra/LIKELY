@@ -98,6 +98,15 @@ export const updateProfileBodySchema = z.object({
   emailAlertsEnabled: z.boolean().optional(),
   realtimeAlertsEnabled: z.boolean().optional(),
   digestFrequency: z.enum(["INSTANT", "DAILY", "WEEKLY"]).optional(),
+  minMatchScore: z.coerce.number().int().min(0).max(100).optional(),
+  alertGradYears: z
+    .array(z.coerce.number().int().min(2020).max(2035))
+    .max(10)
+    .optional(),
+  includePossiblyEligibleAlerts: z.boolean().optional(),
+  telegramAlertsEnabled: z.boolean().optional(),
+  telegramChatId: emptyToNullString(64),
+  maxAlertsPerDay: z.coerce.number().int().min(1).max(50).optional(),
   onboardingStep: z.coerce.number().int().min(1).max(4).optional(),
   onboardingCompleted: z.boolean().optional()
 });

@@ -91,6 +91,16 @@ export function serializeStudentAccount(
         emailAlertsEnabled: row.preference.emailAlertsEnabled,
         realtimeAlertsEnabled: row.preference.realtimeAlertsEnabled,
         digestFrequency: row.preference.digestFrequency,
+        minMatchScore: row.preference.minMatchScore,
+        alertGradYears: row.preference.alertGradYears,
+        includePossiblyEligibleAlerts:
+          row.preference.includePossiblyEligibleAlerts,
+        telegramAlertsEnabled: row.preference.telegramAlertsEnabled,
+        telegramChatId: row.preference.telegramChatId,
+        telegramOptedInAt: row.preference.telegramOptedInAt
+          ? row.preference.telegramOptedInAt.toISOString()
+          : null,
+        maxAlertsPerDay: row.preference.maxAlertsPerDay,
         createdAt: row.preference.createdAt.toISOString(),
         updatedAt: row.preference.updatedAt.toISOString()
       }

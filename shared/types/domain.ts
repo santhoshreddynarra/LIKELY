@@ -359,8 +359,118 @@ export interface UserPreferenceSummary {
   emailAlertsEnabled: boolean;
   realtimeAlertsEnabled: boolean;
   digestFrequency: string;
+  minMatchScore: number;
+  alertGradYears: number[];
+  includePossiblyEligibleAlerts: boolean;
+  telegramAlertsEnabled: boolean;
+  telegramChatId: string | null;
+  telegramOptedInAt: string | null;
+  maxAlertsPerDay: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export type NotificationChannel = "IN_APP" | "EMAIL" | "TELEGRAM";
+
+export type DeliveryStatus =
+  | "PENDING"
+  | "SENT"
+  | "FAILED"
+  | "SKIPPED"
+  | "RATE_LIMITED";
+
+export interface NotificationDeliverySummary {
+  id: string;
+  channel: NotificationChannel;
+  status: DeliveryStatus;
+  attempts: number;
+  lastError: string | null;
+  sentAt: string | null;
+}
+
+export interface NotificationSummary {
+  id: string;
+  userId: string;
+  jobId: string | null;
+  savedSearchId: string | null;
+  type: NotificationType;
+  title: string;
+  body: string;
+  matchScore: number | null;
+  eligibilityStatus: EligibilityStatus | null;
+  isRead: boolean;
+  readAt: string | null;
+  metadata: {
+    jobSlug?: string;
+    companyName?: string;
+    applyUrl?: string;
+    matchedSkills?: string[];
+    missingRequiredSkills?: string[];
+    matchedSavedSearchName?: string;
+    reason?: string;
+  } | null;
+  deliveries: NotificationDeliverySummary[];
+  createdAt: string;
+}
+
+export interface NotificationListResponse {
+  notifications: NotificationSummary[];
+  unreadCount: number;
+}
+
+export interface SavedSearchFilters {
+  search?: string;
+  opportunityType?: OpportunityType;
+  workMode?: WorkMode;
+  gradYear?: number;
+  degree?: string;
+  branch?: string;
+  location?: string;
+  skills?: string;
+  minStipendInr?: number;
+  minCtcLpa?: number;
+  hasCompensation?: boolean;
+}
+
+export interface SavedSearchSummary {
+  id: string;
+  userId: string;
+  name: string;
+  queryFilters: SavedSearchFilters;
+  alertsEnabled: boolean;
+  minMatchScore: number | null;
+  gradYears: number[];
+  lastTriggeredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSavedSearchRequest {
+  name: string;
+  queryFilters: SavedSearchFilters;
+  alertsEnabled?: boolean;
+  minMatchScore?: number | null;
+  gradYears?: number[];
+}
+
+export interface UpdateSavedSearchRequest {
+  name?: string;
+  queryFilters?: SavedSearchFilters;
+  alertsEnabled?: boolean;
+  minMatchScore?: number | null;
+  gradYears?: number[];
+}
+
+export interface UpdateAlertPreferencesRequest {
+  emailAlertsEnabled?: boolean;
+  realtimeAlertsEnabled?: boolean;
+  digestFrequency?: "INSTANT" | "DAILY" | "WEEKLY";
+  minMatchScore?: number;
+  alertGradYears?: number[];
+  includePossiblyEligibleAlerts?: boolean;
+  telegramAlertsEnabled?: boolean;
+  telegramChatId?: string | null;
+  maxAlertsPerDay?: number;
 }
 
 export interface AuthUser {
@@ -417,6 +527,12 @@ export interface UpdateProfileAndOnboardingRequest {
   emailAlertsEnabled?: boolean;
   realtimeAlertsEnabled?: boolean;
   digestFrequency?: string;
+  minMatchScore?: number;
+  alertGradYears?: number[];
+  includePossiblyEligibleAlerts?: boolean;
+  telegramAlertsEnabled?: boolean;
+  telegramChatId?: string | null;
+  maxAlertsPerDay?: number;
   onboardingStep?: number;
   onboardingCompleted?: boolean;
 }

@@ -54,6 +54,13 @@ const baseAccount: StudentAccountPayload = {
     emailAlertsEnabled: true,
     realtimeAlertsEnabled: true,
     digestFrequency: "DAILY",
+    minMatchScore: 65,
+    alertGradYears: [],
+    includePossiblyEligibleAlerts: true,
+    telegramAlertsEnabled: false,
+    telegramChatId: null,
+    telegramOptedInAt: null,
+    maxAlertsPerDay: 10,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   }
