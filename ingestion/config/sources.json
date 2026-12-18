@@ -1,0 +1,116 @@
+{
+  "sources": [
+    {
+      "name": "Razorpay Careers (Greenhouse)",
+      "slug": "razorpay-greenhouse",
+      "source_type": "ATS_FEED",
+      "adapter_type": "greenhouse",
+      "base_url": "https://boards-api.greenhouse.io/v1/boards/razorpaysoftwareprivatelimited/jobs",
+      "company_name": "Razorpay",
+      "company_slug": "razorpay",
+      "company_website_url": "https://razorpay.com",
+      "is_active": true,
+      "rate_limit_ms": 1000,
+      "respect_robots_txt": true,
+      "india_only": true,
+      "early_career_only": true,
+      "config": {
+        "board_token": "razorpaysoftwareprivatelimited"
+      }
+    },
+    {
+      "name": "Groww Careers (Greenhouse)",
+      "slug": "groww-greenhouse",
+      "source_type": "ATS_FEED",
+      "adapter_type": "greenhouse",
+      "base_url": "https://boards-api.greenhouse.io/v1/boards/groww/jobs",
+      "company_name": "Groww",
+      "company_slug": "groww",
+      "company_website_url": "https://groww.in",
+      "is_active": true,
+      "rate_limit_ms": 1000,
+      "respect_robots_txt": true,
+      "india_only": true,
+      "early_career_only": true,
+      "config": {
+        "board_token": "groww"
+      }
+    },
+    {
+      "name": "CRED Careers (Lever)",
+      "slug": "cred-lever",
+      "source_type": "ATS_FEED",
+      "adapter_type": "lever",
+      "base_url": "https://api.lever.co/v0/postings/cred",
+      "company_name": "CRED",
+      "company_slug": "cred",
+      "company_website_url": "https://cred.club",
+      "is_active": true,
+      "rate_limit_ms": 1000,
+      "respect_robots_txt": true,
+      "india_only": true,
+      "early_career_only": true,
+      "config": {
+        "site": "cred"
+      }
+    },
+    {
+      "name": "Meesho Careers (Lever)",
+      "slug": "meesho-lever",
+      "source_type": "ATS_FEED",
+      "adapter_type": "lever",
+      "base_url": "https://api.lever.co/v0/postings/meesho",
+      "company_name": "Meesho",
+      "company_slug": "meesho",
+      "company_website_url": "https://meesho.com",
+      "is_active": true,
+      "rate_limit_ms": 1000,
+      "respect_robots_txt": true,
+      "india_only": true,
+      "early_career_only": true,
+      "config": {
+        "site": "meesho"
+      }
+    },
+    {
+      "name": "Commure India Careers (Ashby)",
+      "slug": "commure-ashby",
+      "source_type": "ATS_FEED",
+      "adapter_type": "ashby",
+      "base_url": "https://api.ashbyhq.com/posting-api/job-board/commure",
+      "company_name": "Commure",
+      "company_slug": "commure",
+      "company_website_url": "https://www.commure.com",
+      "is_active": true,
+      "rate_limit_ms": 1000,
+      "respect_robots_txt": true,
+      "india_only": true,
+      "early_career_only": true,
+      "config": {
+        "board_name": "commure"
+      }
+    },
+    {
+      "name": "Zerodha Careers (Generic JS Career Portal)",
+      "slug": "zerodha-careers",
+      "source_type": "COMPANY_CAREERS",
+      "adapter_type": "generic_careers",
+      "base_url": "https://zerodha.com/careers/",
+      "company_name": "Zerodha",
+      "company_slug": "zerodha",
+      "company_website_url": "https://zerodha.com",
+      "is_active": false,
+      "rate_limit_ms": 1500,
+      "respect_robots_txt": true,
+      "india_only": true,
+      "early_career_only": true,
+      "config": {
+        "render_js": true,
+        "item_selector": "[data-job], .job-card, .opening",
+        "title_selector": "h2, h3, .job-title",
+        "location_selector": ".location, .job-location",
+        "url_selector": "a[href]"
+      }
+    }
+  ]
+}
