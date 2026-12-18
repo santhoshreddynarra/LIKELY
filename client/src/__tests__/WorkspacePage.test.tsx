@@ -54,6 +54,7 @@ function renderWorkspace() {
 
 describe("WorkspacePage", () => {
   it("loads live opportunities, opens assisted checklist modal, and triggers toast", async () => {
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     renderWorkspace();
 
     expect(
@@ -70,7 +71,7 @@ describe("WorkspacePage", () => {
     ).toBeInTheDocument();
 
     const confirmBtn = screen.getByRole("button", {
-      name: /Confirm & Continue to Apply/i
+      name: /Open Official Application/i
     });
     expect(confirmBtn).toBeDisabled();
 
@@ -87,6 +88,7 @@ describe("WorkspacePage", () => {
     expect(
       await screen.findByText(/Assisted application review ready/i)
     ).toBeInTheDocument();
+    openSpy.mockRestore();
   });
 
   it("displays PostgreSQL and Redis status in Platform Health view", async () => {

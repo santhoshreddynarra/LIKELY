@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import type { JobSummary } from "@likely/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
-  Briefcase,
+  Bookmark,
   CheckCircle2,
   Compass,
   Edit3,
@@ -30,18 +30,38 @@ import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/features/auth/AuthContext";
 import { OpportunityCard } from "@/features/opportunities/OpportunityCard";
 import { OpportunityDetailModal } from "@/features/opportunities/OpportunityDetailModal";
-import { fetchJobs } from "@/lib/api";
+import { fetchJobs, fetchSavedJobs, saveJob, unsaveJob } from "@/lib/api";
 
 export function DashboardPage() {
   const navigate = useNavigate();
   const { user, profile, preference, logout } = useAuth();
   const { notify } = useToast();
+  const queryClient = useQueryClient();
   const [inspectedJob, setInspectedJob] = useState<JobSummary | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const jobsQuery = useQuery({
     queryKey: ["dashboard-jobs"],
     queryFn: () => fetchJobs({ limit: 4 })
+  });
+
+  const savedJobsQuery = useQuery({
+    queryKey: ["saved-jobs"],
+    queryFn: fetchSavedJobs
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (job: JobSummary) =>
+      job.isSaved ? unsaveJob(job.id) : saveJob(job.id),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ["saved-jobs"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-jobs"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-discovery"] });
+      notify({
+        title: res.saved ? "Saved opportunity" : "Removed from saved",
+        variant: "info"
+      });
+    }
   });
 
   const completionChecklist = useMemo(() => {
@@ -298,27 +318,36 @@ export function DashboardPage() {
           <Card className="bg-surface/80">
             <CardHeader>
               <div className="flex items-center justify-between">
-                <FileText className="h-4 w-4 text-accent" />
-                <Badge variant="neutral">Upcoming</Badge>
+                <Bookmark className="h-4 w-4 text-accent" />
+                <Badge variant="accent">
+                  {savedJobsQuery.data?.length ?? 0} saved
+                </Badge>
               </div>
-              <CardTitle className="mt-2">Resume Matcher</CardTitle>
+              <CardTitle className="mt-2">Saved Opportunities</CardTitle>
               <CardDescription>
-                Upload a PDF resume to inspect skill overlap against role
-                descriptions.
+                Bookmark roles while browsing and review them before submitting
+                assisted applications.
               </CardDescription>
+              <div className="pt-2">
+                <Link to="/jobs?savedOnly=true">
+                  <Button variant="outline" size="sm">
+                    View Saved Jobs
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
           </Card>
 
           <Card className="bg-surface/80">
             <CardHeader>
               <div className="flex items-center justify-between">
-                <Briefcase className="h-4 w-4 text-accent" />
-                <Badge variant="neutral">Upcoming</Badge>
+                <FileText className="h-4 w-4 text-accent" />
+                <Badge variant="neutral">Phase 5</Badge>
               </div>
-              <CardTitle className="mt-2">Assisted Applications</CardTitle>
+              <CardTitle className="mt-2">Resume Matcher</CardTitle>
               <CardDescription>
-                Track saved opportunities, readiness checklists, and manual
-                submissions.
+                Upload a PDF resume to inspect skill overlap against role
+                descriptions.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -350,7 +379,7 @@ export function DashboardPage() {
                 scoring is prepared in the next phase.
               </p>
             </div>
-            <Link to="/workspace">
+            <Link to="/jobs">
               <Button
                 variant="outline"
                 size="sm"
@@ -373,6 +402,8 @@ export function DashboardPage() {
                   key={job.id}
                   job={job}
                   onInspect={setInspectedJob}
+                  onToggleSave={(target) => saveMutation.mutate(target)}
+                  isSaving={saveMutation.isPending}
                 />
               ))}
             </div>

@@ -175,9 +175,9 @@ export function LandingPage() {
                     Create Student Account
                   </Button>
                 </Link>
-                <Link to="/workspace">
+                <Link to="/jobs">
                   <Button size="lg" variant="outline">
-                    Explore Discovery Preview
+                    Browse Jobs
                   </Button>
                 </Link>
               </div>

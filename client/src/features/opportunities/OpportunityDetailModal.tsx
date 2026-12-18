@@ -5,7 +5,12 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
-import { formatCompensation, formatDeadline } from "@/lib/format";
+import {
+  formatCompensation,
+  formatDeadline,
+  formatGradYears,
+  formatStringList
+} from "@/lib/format";
 
 interface OpportunityDetailModalProps {
   job: JobSummary | null;
@@ -35,9 +40,16 @@ export function OpportunityDetailModal({
   const handlePrepareApplication = () => {
     notify({
       title: "Assisted application review ready",
-      description: `You stay in control: review and submit ${job.title} directly on ${job.company.name}'s portal.`,
+      description: `Review and submit ${job.title} directly on ${job.company.name}'s official portal.`,
       variant: "success"
     });
+    if (typeof window !== "undefined" && typeof window.open === "function") {
+      try {
+        window.open(job.applyUrl, "_blank", "noopener,noreferrer");
+      } catch {
+        // Ignore non-browser test environments
+      }
+    }
     onClose();
   };
 
@@ -58,7 +70,7 @@ export function OpportunityDetailModal({
             onClick={handlePrepareApplication}
             rightIcon={<ExternalLink className="h-3.5 w-3.5" />}
           >
-            Confirm & Continue to Apply
+            Open Official Application
           </Button>
         </>
       }
@@ -66,10 +78,14 @@ export function OpportunityDetailModal({
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={job.opportunityType === "INTERNSHIP" ? "accent" : "neutral"}>
-            {job.opportunityType === "INTERNSHIP" ? "Internship" : "Fresher Job"}
+            {job.opportunityType === "INTERNSHIP"
+              ? "Internship"
+              : "Full-time / Fresher"}
           </Badge>
           <Badge variant="neutral">{formatCompensation(job)}</Badge>
-          <Badge variant="neutral">{formatDeadline(job.deadlineAt)}</Badge>
+          <Badge variant="neutral">
+            Deadline: {formatDeadline(job.deadlineAt)}
+          </Badge>
         </div>
 
         <div>
@@ -91,25 +107,25 @@ export function OpportunityDetailModal({
             <div>
               <dt className="text-ink-muted">Graduation years</dt>
               <dd className="mt-0.5 font-mono font-medium text-ink">
-                {job.eligibleGradYears.join(", ") || "Open"}
+                {formatGradYears(job.eligibleGradYears)}
               </dd>
             </div>
             <div>
               <dt className="text-ink-muted">Minimum CGPA</dt>
               <dd className="mt-0.5 font-mono font-medium text-ink">
-                {job.minCgpa !== null ? `${job.minCgpa} / 10` : "No cutoff"}
+                {job.minCgpa !== null ? `${job.minCgpa} / 10` : "Not specified"}
               </dd>
             </div>
             <div>
               <dt className="text-ink-muted">Eligible branches</dt>
               <dd className="mt-0.5 font-medium text-ink">
-                {job.eligibleBranches.join(", ") || "All branches"}
+                {formatStringList(job.eligibleBranches)}
               </dd>
             </div>
             <div>
               <dt className="text-ink-muted">Eligible degrees</dt>
               <dd className="mt-0.5 font-medium text-ink">
-                {job.eligibleDegrees.join(", ") || "All degrees"}
+                {formatStringList(job.eligibleDegrees)}
               </dd>
             </div>
           </dl>
@@ -135,11 +151,11 @@ export function OpportunityDetailModal({
             {[
               {
                 key: "eligibility",
-                label: "I meet the graduation year, branch, and CGPA criteria"
+                label: "I reviewed the graduation year, branch, and CGPA criteria"
               },
               {
                 key: "resume",
-                label: "My tailored resume matches the required core skills"
+                label: "My resume reflects the relevant skills for this role"
               },
               {
                 key: "details",

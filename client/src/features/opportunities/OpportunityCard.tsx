@@ -1,19 +1,30 @@
 import type { JobSummary } from "@likely/shared";
 import {
   ArrowUpRight,
+  Bookmark,
   Building2,
   CalendarClock,
   GraduationCap,
-  MapPin
+  MapPin,
+  Sparkles
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/Card";
-import { formatCompensation, formatDeadline } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import {
+  formatCompensation,
+  formatGradYears,
+  formatPostedDate
+} from "@/lib/format";
 
 interface OpportunityCardProps {
   job: JobSummary;
-  onInspect: (job: JobSummary) => void;
+  onInspect?: (job: JobSummary) => void;
+  onToggleSave?: (job: JobSummary) => void;
+  isSaving?: boolean;
+  detailHref?: string;
 }
 
 const workModeLabels = {
@@ -22,8 +33,15 @@ const workModeLabels = {
   REMOTE: "Remote"
 };
 
-export function OpportunityCard({ job, onInspect }: OpportunityCardProps) {
+export function OpportunityCard({
+  job,
+  onInspect,
+  onToggleSave,
+  isSaving = false,
+  detailHref
+}: OpportunityCardProps) {
   const isInternship = job.opportunityType === "INTERNSHIP";
+  const resolvedDetailHref = detailHref ?? `/jobs/${job.slug}`;
 
   return (
     <Card interactive className="flex flex-col justify-between">
@@ -41,14 +59,41 @@ export function OpportunityCard({ job, onInspect }: OpportunityCardProps) {
                   />
                 ) : null}
               </div>
-              <h3 className="mt-1.5 font-display text-base font-semibold leading-snug text-ink">
+              <Link
+                to={resolvedDetailHref}
+                className="mt-1.5 block font-display text-base font-semibold leading-snug text-ink hover:text-accent transition-colors"
+              >
                 {job.title}
-              </h3>
+              </Link>
             </div>
 
-            <Badge variant={isInternship ? "accent" : "neutral"} className="shrink-0">
-              {isInternship ? "Internship" : "Fresher Job"}
-            </Badge>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Badge variant={isInternship ? "accent" : "neutral"}>
+                {isInternship ? "Internship" : "Full-time / Fresher"}
+              </Badge>
+
+              {onToggleSave ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleSave(job)}
+                  disabled={isSaving}
+                  aria-label={
+                    job.isSaved ? `Unsave ${job.title}` : `Save ${job.title}`
+                  }
+                  aria-pressed={Boolean(job.isSaved)}
+                  className={cn(
+                    "inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-50",
+                    job.isSaved
+                      ? "border-accent-border bg-accent-soft text-accent"
+                      : "border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink"
+                  )}
+                >
+                  <Bookmark
+                    className={cn("h-3.5 w-3.5", job.isSaved && "fill-current")}
+                  />
+                </button>
+              ) : null}
+            </div>
           </div>
         </CardHeader>
 
@@ -59,47 +104,48 @@ export function OpportunityCard({ job, onInspect }: OpportunityCardProps) {
               {job.location} · {workModeLabels[job.workMode]}
             </span>
 
-            <span className="font-mono text-xs font-medium text-ink">
-              {formatCompensation(job)}
+            <span className="text-ink-secondary">
+              Stipend / CTC:{" "}
+              <span className="font-mono font-medium text-ink">
+                {formatCompensation(job)}
+              </span>
             </span>
-
-            {job.durationMonths ? (
-              <span className="text-ink-muted">{job.durationMonths} mos</span>
-            ) : null}
           </div>
 
           <div className="rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink-secondary">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1 font-medium text-ink">
                 <GraduationCap className="h-3.5 w-3.5 text-accent" />
-                Batch:{" "}
+                Grad batch:{" "}
                 <span className="font-mono">
-                  {job.eligibleGradYears.length > 0
-                    ? job.eligibleGradYears.join(", ")
-                    : "All"}
+                  {formatGradYears(job.eligibleGradYears)}
                 </span>
               </span>
-              <span>
-                CGPA:{" "}
-                <span className="font-mono font-medium text-ink">
-                  {job.minCgpa !== null ? `≥ ${job.minCgpa}` : "No cutoff"}
-                </span>
-              </span>
-              <span>
-                Backlogs:{" "}
-                <span className="font-mono font-medium text-ink">
-                  {job.maxActiveBacklogs !== null ? `≤ ${job.maxActiveBacklogs}` : "Flexible"}
-                </span>
+
+              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                <Sparkles className="h-3 w-3 text-accent" />
+                AI Match: Coming in Phase 5
               </span>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {job.skills.slice(0, 4).map((skill) => (
-              <Badge key={skill.id} variant="neutral">
-                {skill.name}
-              </Badge>
-            ))}
+            {job.skills.length > 0 ? (
+              <>
+                {job.skills.slice(0, 4).map((skill) => (
+                  <Badge key={skill.id} variant="neutral">
+                    {skill.name}
+                  </Badge>
+                ))}
+                {job.skills.length > 4 ? (
+                  <Badge variant="neutral">+{job.skills.length - 4}</Badge>
+                ) : null}
+              </>
+            ) : (
+              <span className="text-xs text-ink-muted">
+                Skills: Not specified
+              </span>
+            )}
           </div>
         </CardContent>
       </div>
@@ -107,17 +153,40 @@ export function OpportunityCard({ job, onInspect }: OpportunityCardProps) {
       <CardFooter className="bg-canvas/60">
         <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
           <CalendarClock className="h-3.5 w-3.5" />
-          {formatDeadline(job.deadlineAt)}
+          {formatPostedDate(job.postedAt)}
         </span>
 
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onInspect(job)}
-          rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
-        >
-          Review & Apply
-        </Button>
+        <div className="flex items-center gap-2">
+          <Link to={resolvedDetailHref}>
+            <Button size="sm" variant="outline">
+              Details
+            </Button>
+          </Link>
+          {onInspect ? (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => onInspect(job)}
+              rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
+            >
+              Review & Apply
+            </Button>
+          ) : (
+            <a
+              href={job.applyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button
+                size="sm"
+                variant="primary"
+                rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
+              >
+                Apply
+              </Button>
+            </a>
+          )}
+        </div>
       </CardFooter>
     </Card>
   );

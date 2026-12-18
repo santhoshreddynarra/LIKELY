@@ -20,6 +20,7 @@ export function Navbar({
   const auth = useOptionalAuth();
 
   const isWorkspace = location.pathname.startsWith("/workspace");
+  const isJobs = location.pathname.startsWith("/jobs");
   const isDashboard = location.pathname.startsWith("/dashboard");
   const isAuthenticated = Boolean(auth?.isAuthenticated && auth.user);
 
@@ -63,6 +64,16 @@ export function Navbar({
           <a href="/#preview" className="hover:text-ink transition-colors">
             Discovery preview
           </a>
+          <Link
+            to="/jobs"
+            className={
+              isJobs
+                ? "text-accent font-semibold"
+                : "hover:text-ink transition-colors"
+            }
+          >
+            Jobs
+          </Link>
           <Link
             to="/workspace"
             className={
@@ -167,6 +178,13 @@ export function Navbar({
             >
               Discovery preview
             </a>
+            <Link
+              to="/jobs"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-1 hover:text-ink"
+            >
+              Jobs
+            </Link>
             <Link
               to="/workspace"
               onClick={() => setMobileMenuOpen(false)}

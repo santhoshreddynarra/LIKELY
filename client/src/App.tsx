@@ -7,6 +7,8 @@ import {
   PublicOnlyRoute
 } from "@/features/auth/ProtectedRoute";
 import { DashboardPage } from "@/pages/DashboardPage";
+import { JobDetailPage } from "@/pages/JobDetailPage";
+import { JobsPage } from "@/pages/JobsPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
@@ -31,6 +33,8 @@ export function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<LandingPage />} />
+              <Route path="/jobs" element={<JobsPage />} />
+              <Route path="/jobs/:identifier" element={<JobDetailPage />} />
               <Route path="/workspace" element={<WorkspacePage />} />
 
               <Route

@@ -6,6 +6,7 @@ import type {
   JobSummary,
   LoginRequest,
   RegisterRequest,
+  SavedJobSummary,
   StudentAccountPayload,
   UpdateProfileAndOnboardingRequest
 } from "@likely/shared";
@@ -48,9 +49,14 @@ export async function fetchHealthStatus(): Promise<HealthCheckPayload> {
 export async function fetchJobs(
   query: JobListQuery = {}
 ): Promise<ApiSuccessResponse<JobSummary[]>> {
+  const cleanParams = Object.fromEntries(
+    Object.entries(query).filter(
+      ([, value]) => value !== undefined && value !== ""
+    )
+  );
   const response = await apiClient.get<ApiSuccessResponse<JobSummary[]>>(
     "/v1/jobs",
-    { params: query }
+    { params: cleanParams }
   );
   return response.data;
 }
@@ -61,6 +67,32 @@ export async function fetchJobByIdentifier(
   const response = await apiClient.get<ApiSuccessResponse<JobSummary>>(
     `/v1/jobs/${encodeURIComponent(identifier)}`
   );
+  return response.data.data;
+}
+
+export async function fetchSavedJobs(): Promise<SavedJobSummary[]> {
+  const response = await apiClient.get<ApiSuccessResponse<SavedJobSummary[]>>(
+    "/v1/saved-jobs"
+  );
+  return response.data.data;
+}
+
+export async function saveJob(
+  jobId: string,
+  notes?: string
+): Promise<{ id: string; jobId: string; saved: true }> {
+  const response = await apiClient.post<
+    ApiSuccessResponse<{ id: string; jobId: string; saved: true }>
+  >(`/v1/saved-jobs/${encodeURIComponent(jobId)}`, notes ? { notes } : {});
+  return response.data.data;
+}
+
+export async function unsaveJob(
+  jobId: string
+): Promise<{ jobId: string; saved: false }> {
+  const response = await apiClient.delete<
+    ApiSuccessResponse<{ jobId: string; saved: false }>
+  >(`/v1/saved-jobs/${encodeURIComponent(jobId)}`);
   return response.data.data;
 }
 
