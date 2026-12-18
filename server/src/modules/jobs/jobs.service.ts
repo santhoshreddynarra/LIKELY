@@ -69,9 +69,12 @@ export async function listActiveJobs(query: ListJobsQuery): Promise<{
   const skip = (query.page - 1) * query.limit;
 
   const where: Prisma.JobWhereInput = {
-    status: "ACTIVE",
+    status: query.status,
     ...(query.opportunityType ? { opportunityType: query.opportunityType } : {}),
     ...(query.workMode ? { workMode: query.workMode } : {}),
+    ...(query.sourceSlug
+      ? { source: { slug: query.sourceSlug } }
+      : {}),
     ...(query.location
       ? { location: { contains: query.location, mode: "insensitive" } }
       : {}),

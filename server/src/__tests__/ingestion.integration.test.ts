@@ -1,0 +1,278 @@
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../app";
+import { resetEnvCacheForTests } from "../config/env";
+import { disconnectPrisma, getPrismaClient } from "../config/prisma";
+
+const TEST_TOKEN = "test-only-ingestion-service-token-1234";
+const runKey = `ing-${Date.now()}`;
+const sourcePrimarySlug = `${runKey}-greenhouse`;
+const sourceSecondarySlug = `${runKey}-careers`;
+const testCompanySlug = `${runKey}-acme-india`;
+
+beforeAll(() => {
+  process.env.NODE_ENV = "test";
+  process.env.DATABASE_URL =
+    process.env.DATABASE_URL ||
+    "postgresql://likely:likely_dev_password@localhost:5432/likely_dev?schema=public";
+  process.env.JWT_SECRET =
+    process.env.JWT_SECRET ||
+    "test-only-jwt-signing-key-minimum-32-chars";
+  process.env.INGESTION_API_KEY = TEST_TOKEN;
+  resetEnvCacheForTests();
+});
+
+afterAll(async () => {
+  const prisma = getPrismaClient();
+  await prisma.job.deleteMany({
+    where: {
+      source: { slug: { in: [sourcePrimarySlug, sourceSecondarySlug] } }
+    }
+  });
+  await prisma.jobSource.deleteMany({
+    where: { slug: { in: [sourcePrimarySlug, sourceSecondarySlug] } }
+  });
+  await prisma.company.deleteMany({
+    where: { slug: testCompanySlug }
+  });
+  await disconnectPrisma();
+});
+
+describe("Ingestion backend integration", () => {
+  const app = createApp({
+    healthDeps: {
+      checkDatabase: async () => ({ status: "up", latencyMs: 1 }),
+      checkRedis: async () => ({ status: "not_configured" })
+    }
+  });
+
+  const sampleJob = {
+    externalId: `${runKey}-ext-1`,
+    slug: `${runKey}-swe-intern`,
+    title: "Software Engineering Intern",
+    companyName: "Acme India Test",
+    companySlug: testCompanySlug,
+    companyWebsiteUrl: "https://example.invalid/acme",
+    canonicalUrl: `https://boards.greenhouse.io/acme/jobs/${runKey}?utm_source=test`,
+    applyUrl: `https://boards.greenhouse.io/acme/jobs/${runKey}#app`,
+    opportunityType: "INTERNSHIP" as const,
+    workMode: "HYBRID" as const,
+    location: "Bengaluru, India",
+    isIndiaRemote: false,
+    stipendMin: 40000,
+    stipendMax: 50000,
+    ctcMinLpa: null,
+    ctcMaxLpa: null,
+    minCgpa: 7.5,
+    eligibleBranches: ["CSE", "IT"],
+    eligibleDegrees: ["B.Tech", "M.Tech"],
+    eligibleGradYears: [2026, 2027],
+    skills: ["Python", "PostgreSQL"],
+    description: "Build backend data services in Bengaluru for 2026/2027 graduates."
+  };
+
+  it("rejects unauthenticated ingestion writes", async () => {
+    const res = await request(app)
+      .post("/api/v1/ingestion/sources/sync")
+      .send({ sources: [] });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("INVALID_INGESTION_TOKEN");
+  });
+
+  it("syncs sources, ingests jobs, exposes them via /jobs, deduplicates, tracks changes, and handles disappearance & health", async () => {
+    // 1. Sync two sources
+    const syncRes = await request(app)
+      .post("/api/v1/ingestion/sources/sync")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sources: [
+          {
+            name: "Acme Greenhouse",
+            slug: sourcePrimarySlug,
+            sourceType: "ATS_FEED",
+            adapterType: "greenhouse",
+            baseUrl: "https://boards-api.greenhouse.io/v1/boards/acme/jobs",
+            isActive: true,
+            rateLimitMs: 500,
+            respectRobotsTxt: true
+          },
+          {
+            name: "Acme Careers",
+            slug: sourceSecondarySlug,
+            sourceType: "COMPANY_CAREERS",
+            adapterType: "generic_careers",
+            baseUrl: "https://example.invalid/acme/careers",
+            isActive: true,
+            rateLimitMs: 1000,
+            respectRobotsTxt: true
+          }
+        ]
+      });
+
+    expect(syncRes.status).toBe(200);
+    expect(syncRes.body.data).toHaveLength(2);
+
+    // 2. First ingestion creates job and sets source HEALTHY
+    const firstIngest = await request(app)
+      .post("/api/v1/ingestion/ingest")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sourceSlug: sourcePrimarySlug,
+        status: "COMPLETED",
+        isFullSnapshot: true,
+        durationMs: 145,
+        items: [sampleJob]
+      });
+
+    expect(firstIngest.status).toBe(200);
+    expect(firstIngest.body.data.fetchRun.itemsCreated).toBe(1);
+    expect(firstIngest.body.data.source.healthStatus).toBe("HEALTHY");
+    expect(firstIngest.body.data.source.lastFetchedAt).toBeTruthy();
+
+    // Verify visible via public GET /api/v1/jobs API
+    const jobsRes = await request(app).get(
+      `/api/v1/jobs?sourceSlug=${sourcePrimarySlug}`
+    );
+    expect(jobsRes.status).toBe(200);
+    expect(jobsRes.body.data).toHaveLength(1);
+    expect(jobsRes.body.data[0].title).toBe("Software Engineering Intern");
+    expect(jobsRes.body.data[0].skills.map((s: { name: string }) => s.name)).toEqual(
+      expect.arrayContaining(["Python", "PostgreSQL"])
+    );
+
+    // 3. Re-ingesting identical job produces zero creates/updates
+    const repeatIngest = await request(app)
+      .post("/api/v1/ingestion/ingest")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sourceSlug: sourcePrimarySlug,
+        status: "COMPLETED",
+        isFullSnapshot: true,
+        items: [sampleJob]
+      });
+    expect(repeatIngest.status).toBe(200);
+    expect(repeatIngest.body.data.fetchRun.itemsCreated).toBe(0);
+    expect(repeatIngest.body.data.fetchRun.itemsUpdated).toBe(0);
+
+    // 4. Cross-source canonical URL deduplication skips duplicate
+    const crossSourceIngest = await request(app)
+      .post("/api/v1/ingestion/ingest")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sourceSlug: sourceSecondarySlug,
+        status: "COMPLETED",
+        isFullSnapshot: false,
+        items: [
+          {
+            ...sampleJob,
+            externalId: `${runKey}-other-ext`,
+            slug: `${runKey}-other-slug`,
+            // Same URL without utm_source and with trailing slash
+            canonicalUrl: `https://boards.greenhouse.io/acme/jobs/${runKey}/`
+          }
+        ]
+      });
+    expect(crossSourceIngest.status).toBe(200);
+    expect(crossSourceIngest.body.data.fetchRun.itemsCreated).toBe(0);
+    expect(crossSourceIngest.body.data.fetchRun.itemsSkipped).toBe(1);
+
+    // 5. Job change detection records UPDATED JobHistory
+    const changedIngest = await request(app)
+      .post("/api/v1/ingestion/ingest")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sourceSlug: sourcePrimarySlug,
+        status: "COMPLETED",
+        isFullSnapshot: true,
+        items: [
+          {
+            ...sampleJob,
+            stipendMax: 60000,
+            skills: ["Python", "PostgreSQL", "Docker"]
+          }
+        ]
+      });
+    expect(changedIngest.status).toBe(200);
+    expect(changedIngest.body.data.fetchRun.itemsUpdated).toBe(1);
+
+    // 6. Disappeared listing in full snapshot becomes POSSIBLY_CLOSED
+    const disappearedIngest = await request(app)
+      .post("/api/v1/ingestion/ingest")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sourceSlug: sourcePrimarySlug,
+        status: "COMPLETED",
+        isFullSnapshot: true,
+        items: []
+      });
+    expect(disappearedIngest.status).toBe(200);
+    expect(disappearedIngest.body.data.fetchRun.itemsMarkedClosed).toBe(1);
+
+    const activeAfterClose = await request(app).get(
+      `/api/v1/jobs?sourceSlug=${sourcePrimarySlug}`
+    );
+    expect(activeAfterClose.body.data).toHaveLength(0);
+
+    const closedQuery = await request(app).get(
+      `/api/v1/jobs?sourceSlug=${sourcePrimarySlug}&status=POSSIBLY_CLOSED`
+    );
+    expect(closedQuery.body.data).toHaveLength(1);
+    expect(closedQuery.body.data[0].status).toBe("POSSIBLY_CLOSED");
+
+    // 7. Reappearing listing reopens to ACTIVE
+    const reopenIngest = await request(app)
+      .post("/api/v1/ingestion/ingest")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sourceSlug: sourcePrimarySlug,
+        status: "COMPLETED",
+        isFullSnapshot: true,
+        items: [
+          {
+            ...sampleJob,
+            stipendMax: 60000,
+            skills: ["Python", "PostgreSQL", "Docker"]
+          }
+        ]
+      });
+    expect(reopenIngest.status).toBe(200);
+    expect(reopenIngest.body.data.fetchRun.itemsUpdated).toBe(1);
+
+    // 8. Failed runs track DEGRADED -> FAILING health without closing active jobs
+    for (let i = 1; i <= 3; i += 1) {
+      const failRes = await request(app)
+        .post("/api/v1/ingestion/ingest")
+        .set("X-Ingestion-Token", TEST_TOKEN)
+        .send({
+          sourceSlug: sourcePrimarySlug,
+          status: "FAILED",
+          errorMessage: `HTTP 503 upstream failure #${i}`
+        });
+      expect(failRes.status).toBe(200);
+      expect(failRes.body.data.source.consecutiveFailures).toBe(i);
+      expect(failRes.body.data.source.healthStatus).toBe(
+        i >= 3 ? "FAILING" : "DEGRADED"
+      );
+    }
+
+    // Verify JobHistory & FetchRun records exist in PostgreSQL
+    const prisma = getPrismaClient();
+    const history = await prisma.jobHistory.findMany({
+      where: { job: { source: { slug: sourcePrimarySlug } } },
+      orderBy: { createdAt: "asc" }
+    });
+    expect(history.map((h) => h.action)).toEqual([
+      "CREATED",
+      "UPDATED",
+      "MARKED_POSSIBLY_CLOSED",
+      "REOPENED"
+    ]);
+
+    const runsRes = await request(app).get(
+      `/api/v1/ingestion/runs?sourceSlug=${sourcePrimarySlug}&limit=10`
+    );
+    expect(runsRes.status).toBe(200);
+    expect(runsRes.body.data.length).toBeGreaterThanOrEqual(7);
+  });
+});

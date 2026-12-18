@@ -1,0 +1,638 @@
+import crypto from "node:crypto";
+import type {
+  FetchRunSummary,
+  IngestionBatchResult,
+  JobSourceSummary
+} from "@likely/shared";
+import type { JobSource, Prisma } from "@prisma/client";
+import { getPrismaClient } from "../../config/prisma";
+import { NotFoundError } from "../../utils/appError";
+import type {
+  IngestBatchBody,
+  ListRunsQuery,
+  NormalizedJobInput,
+  SyncSourcesBody
+} from "./ingestion.schema";
+
+const TRACKING_QUERY_PARAMS = new Set([
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+  "gh_src",
+  "lever-source",
+  "ref",
+  "source"
+]);
+
+export function normalizeCanonicalUrl(rawUrl: string): string {
+  const parsed = new URL(rawUrl.trim());
+  for (const key of Array.from(parsed.searchParams.keys())) {
+    if (
+      TRACKING_QUERY_PARAMS.has(key.toLowerCase()) ||
+      key.toLowerCase().startsWith("utm_")
+    ) {
+      parsed.searchParams.delete(key);
+    }
+  }
+  parsed.hash = "";
+  const pathname = parsed.pathname.replace(/\/+$/, "") || "/";
+  parsed.pathname = pathname;
+  return parsed.toString();
+}
+
+export function normalizeSkillToken(skill: string): string {
+  return skill.trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+export function computeJobContentHash(item: NormalizedJobInput): string {
+  const canonicalPayload = {
+    title: item.title,
+    location: item.location,
+    workMode: item.workMode,
+    opportunityType: item.opportunityType,
+    applyUrl: item.applyUrl,
+    description: item.description,
+    stipendMin: item.stipendMin ?? null,
+    stipendMax: item.stipendMax ?? null,
+    ctcMinLpa: item.ctcMinLpa ?? null,
+    ctcMaxLpa: item.ctcMaxLpa ?? null,
+    minCgpa: item.minCgpa ?? null,
+    maxActiveBacklogs: item.maxActiveBacklogs ?? null,
+    eligibleBranches: [...item.eligibleBranches].sort(),
+    eligibleDegrees: [...item.eligibleDegrees].sort(),
+    eligibleGradYears: [...item.eligibleGradYears].sort((a, b) => a - b),
+    skills: item.skills.map(normalizeSkillToken).sort()
+  };
+
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify(canonicalPayload))
+    .digest("hex");
+}
+
+function serializeSource(source: JobSource): JobSourceSummary {
+  return {
+    id: source.id,
+    name: source.name,
+    slug: source.slug,
+    sourceType: source.sourceType,
+    adapterType: source.adapterType,
+    baseUrl: source.baseUrl,
+    isActive: source.isActive,
+    healthStatus: source.healthStatus,
+    consecutiveFailures: source.consecutiveFailures,
+    lastFetchedAt: source.lastFetchedAt
+      ? source.lastFetchedAt.toISOString()
+      : null,
+    lastSuccessAt: source.lastSuccessAt
+      ? source.lastSuccessAt.toISOString()
+      : null,
+    lastErrorMessage: source.lastErrorMessage,
+    rateLimitMs: source.rateLimitMs,
+    respectRobotsTxt: source.respectRobotsTxt
+  };
+}
+
+function serializeFetchRun(
+  run: Prisma.FetchRunGetPayload<{
+    include: { source: { select: { slug: true; name: true } } };
+  }>
+): FetchRunSummary {
+  return {
+    id: run.id,
+    sourceId: run.sourceId,
+    sourceSlug: run.source.slug,
+    sourceName: run.source.name,
+    status: run.status,
+    startedAt: run.startedAt.toISOString(),
+    finishedAt: run.finishedAt ? run.finishedAt.toISOString() : null,
+    durationMs: run.durationMs,
+    itemsFound: run.itemsFound,
+    itemsCreated: run.itemsCreated,
+    itemsUpdated: run.itemsUpdated,
+    itemsMarkedClosed: run.itemsMarkedClosed,
+    itemsSkipped: run.itemsSkipped,
+    errorMessage: run.errorMessage
+  };
+}
+
+async function resolveUniqueJobSlug(
+  tx: Prisma.TransactionClient,
+  desiredSlug: string
+): Promise<string> {
+  const existing = await tx.job.findUnique({
+    where: { slug: desiredSlug },
+    select: { id: true }
+  });
+  if (!existing) {
+    return desiredSlug;
+  }
+
+  const suffix = crypto.randomBytes(3).toString("hex");
+  return `${desiredSlug.slice(0, 125)}-${suffix}`;
+}
+
+function detectChangedFields(
+  existing: {
+    title: string;
+    location: string;
+    workMode: string;
+    opportunityType: string;
+    applyUrl: string;
+    description: string;
+    stipendMin: number | null;
+    stipendMax: number | null;
+    ctcMinLpa: number | null;
+    ctcMaxLpa: number | null;
+    minCgpa: number | null;
+    eligibleBranches: string[];
+    eligibleDegrees: string[];
+    eligibleGradYears: number[];
+    skills: Array<{ normalizedName: string }>;
+  },
+  incoming: NormalizedJobInput
+): string[] {
+  const changed: string[] = [];
+
+  if (existing.title !== incoming.title) changed.push("title");
+  if (existing.location !== incoming.location) changed.push("location");
+  if (existing.workMode !== incoming.workMode) changed.push("workMode");
+  if (existing.opportunityType !== incoming.opportunityType) {
+    changed.push("opportunityType");
+  }
+  if (existing.applyUrl !== incoming.applyUrl) changed.push("applyUrl");
+  if (existing.description !== incoming.description) changed.push("description");
+  if (existing.stipendMin !== (incoming.stipendMin ?? null)) {
+    changed.push("stipendMin");
+  }
+  if (existing.stipendMax !== (incoming.stipendMax ?? null)) {
+    changed.push("stipendMax");
+  }
+  if (existing.ctcMinLpa !== (incoming.ctcMinLpa ?? null)) {
+    changed.push("ctcMinLpa");
+  }
+  if (existing.ctcMaxLpa !== (incoming.ctcMaxLpa ?? null)) {
+    changed.push("ctcMaxLpa");
+  }
+  if (existing.minCgpa !== (incoming.minCgpa ?? null)) {
+    changed.push("minCgpa");
+  }
+
+  const arrayChanged = (a: Array<string | number>, b: Array<string | number>) =>
+    JSON.stringify([...a].sort()) !== JSON.stringify([...b].sort());
+
+  if (arrayChanged(existing.eligibleBranches, incoming.eligibleBranches)) {
+    changed.push("eligibleBranches");
+  }
+  if (arrayChanged(existing.eligibleDegrees, incoming.eligibleDegrees)) {
+    changed.push("eligibleDegrees");
+  }
+  if (arrayChanged(existing.eligibleGradYears, incoming.eligibleGradYears)) {
+    changed.push("eligibleGradYears");
+  }
+
+  const oldSkills = existing.skills.map((s) => s.normalizedName);
+  const newSkills = incoming.skills.map(normalizeSkillToken);
+  if (arrayChanged(oldSkills, newSkills)) {
+    changed.push("skills");
+  }
+
+  return changed;
+}
+
+export async function syncIngestionSources(
+  input: SyncSourcesBody
+): Promise<JobSourceSummary[]> {
+  const prisma = getPrismaClient();
+  const results: JobSourceSummary[] = [];
+
+  for (const src of input.sources) {
+    const upserted = await prisma.jobSource.upsert({
+      where: { slug: src.slug },
+      update: {
+        name: src.name,
+        sourceType: src.sourceType,
+        adapterType: src.adapterType,
+        baseUrl: src.baseUrl,
+        isActive: src.isActive,
+        rateLimitMs: src.rateLimitMs,
+        respectRobotsTxt: src.respectRobotsTxt,
+        ...(src.config !== undefined
+          ? { config: src.config as Prisma.InputJsonValue }
+          : {})
+      },
+      create: {
+        name: src.name,
+        slug: src.slug,
+        sourceType: src.sourceType,
+        adapterType: src.adapterType,
+        baseUrl: src.baseUrl,
+        isActive: src.isActive,
+        rateLimitMs: src.rateLimitMs,
+        respectRobotsTxt: src.respectRobotsTxt,
+        ...(src.config !== undefined
+          ? { config: src.config as Prisma.InputJsonValue }
+          : {})
+      }
+    });
+    results.push(serializeSource(upserted));
+  }
+
+  return results;
+}
+
+export async function listIngestionSources(): Promise<JobSourceSummary[]> {
+  const prisma = getPrismaClient();
+  const sources = await prisma.jobSource.findMany({
+    orderBy: [{ isActive: "desc" }, { name: "asc" }]
+  });
+  return sources.map(serializeSource);
+}
+
+export async function listIngestionRuns(
+  query: ListRunsQuery
+): Promise<FetchRunSummary[]> {
+  const prisma = getPrismaClient();
+  const runs = await prisma.fetchRun.findMany({
+    where: query.sourceSlug
+      ? {
+          source: { slug: query.sourceSlug }
+        }
+      : undefined,
+    include: {
+      source: {
+        select: { slug: true, name: true }
+      }
+    },
+    orderBy: { startedAt: "desc" },
+    take: query.limit
+  });
+
+  return runs.map(serializeFetchRun);
+}
+
+export async function processIngestionBatch(
+  input: IngestBatchBody
+): Promise<IngestionBatchResult> {
+  const prisma = getPrismaClient();
+  const now = new Date();
+
+  const source = await prisma.jobSource.findUnique({
+    where: { slug: input.sourceSlug }
+  });
+
+  if (!source) {
+    throw new NotFoundError(
+      `JobSource '${input.sourceSlug}' is not registered`
+    );
+  }
+
+  if (input.status === "FAILED") {
+    const nextFailures = source.consecutiveFailures + 1;
+    const nextHealth = nextFailures >= 3 ? "FAILING" : "DEGRADED";
+
+    const [updatedSource, failedRun] = await prisma.$transaction([
+      prisma.jobSource.update({
+        where: { id: source.id },
+        data: {
+          lastFetchedAt: now,
+          consecutiveFailures: nextFailures,
+          healthStatus: nextHealth,
+          lastErrorMessage: input.errorMessage ?? "Ingestion fetch failed"
+        }
+      }),
+      prisma.fetchRun.create({
+        data: {
+          sourceId: source.id,
+          status: "FAILED",
+          startedAt: now,
+          finishedAt: now,
+          durationMs: input.durationMs ?? null,
+          itemsFound: 0,
+          itemsCreated: 0,
+          itemsUpdated: 0,
+          itemsMarkedClosed: 0,
+          itemsSkipped: 0,
+          errorMessage: input.errorMessage ?? "Ingestion fetch failed",
+          metadata: (input.metadata ?? {}) as Prisma.InputJsonValue
+        },
+        include: {
+          source: { select: { slug: true, name: true } }
+        }
+      })
+    ]);
+
+    return {
+      source: serializeSource(updatedSource),
+      fetchRun: serializeFetchRun(failedRun)
+    };
+  }
+
+  let itemsCreated = 0;
+  let itemsUpdated = 0;
+  let itemsMarkedClosed = 0;
+  let itemsSkipped = 0;
+
+  const seenExternalIds = new Set<string>();
+  const seenCanonicalUrls = new Set<string>();
+
+  const result = await prisma.$transaction(async (tx) => {
+    for (const rawItem of input.items) {
+      const normalizedUrl = normalizeCanonicalUrl(rawItem.canonicalUrl);
+      const contentHash =
+        rawItem.contentHash || computeJobContentHash(rawItem);
+
+      seenExternalIds.add(rawItem.externalId);
+      seenCanonicalUrls.add(normalizedUrl);
+
+      // 1. Check same-source externalId match
+      let existingJob = await tx.job.findUnique({
+        where: {
+          sourceId_externalId: {
+            sourceId: source.id,
+            externalId: rawItem.externalId
+          }
+        },
+        include: {
+          skills: { select: { normalizedName: true } }
+        }
+      });
+
+      // 2. Canonical URL comparison across sources to avoid cross-source duplicates
+      if (!existingJob) {
+        const matchedByUrl = await tx.job.findFirst({
+          where: { canonicalUrl: normalizedUrl },
+          include: {
+            skills: { select: { normalizedName: true } }
+          }
+        });
+
+        if (matchedByUrl) {
+          if (matchedByUrl.sourceId && matchedByUrl.sourceId !== source.id) {
+            await tx.job.update({
+              where: { id: matchedByUrl.id },
+              data: { lastSeenAt: now }
+            });
+            itemsSkipped += 1;
+            continue;
+          }
+          existingJob = matchedByUrl;
+        }
+      }
+
+      const company = await tx.company.upsert({
+        where: { slug: rawItem.companySlug },
+        update: {
+          name: rawItem.companyName,
+          ...(rawItem.companyWebsiteUrl
+            ? { websiteUrl: rawItem.companyWebsiteUrl }
+            : {})
+        },
+        create: {
+          name: rawItem.companyName,
+          slug: rawItem.companySlug,
+          websiteUrl: rawItem.companyWebsiteUrl ?? null,
+          isVerified: true
+        }
+      });
+
+      const skillRecords = rawItem.skills
+        .map((skill) => ({
+          name: skill.trim(),
+          normalizedName: normalizeSkillToken(skill),
+          isRequired: true
+        }))
+        .filter(
+          (skill, idx, arr) =>
+            skill.name.length > 0 &&
+            arr.findIndex((s) => s.normalizedName === skill.normalizedName) ===
+              idx
+        );
+
+      if (!existingJob) {
+        const uniqueSlug = await resolveUniqueJobSlug(tx, rawItem.slug);
+        const created = await tx.job.create({
+          data: {
+            title: rawItem.title,
+            slug: uniqueSlug,
+            companyId: company.id,
+            sourceId: source.id,
+            externalId: rawItem.externalId,
+            canonicalUrl: normalizedUrl,
+            applyUrl: rawItem.applyUrl,
+            opportunityType: rawItem.opportunityType,
+            workMode: rawItem.workMode,
+            status: "ACTIVE",
+            location: rawItem.location,
+            isIndiaRemote: rawItem.isIndiaRemote,
+            stipendMin: rawItem.stipendMin ?? null,
+            stipendMax: rawItem.stipendMax ?? null,
+            ctcMinLpa: rawItem.ctcMinLpa ?? null,
+            ctcMaxLpa: rawItem.ctcMaxLpa ?? null,
+            durationMonths: rawItem.durationMonths ?? null,
+            minCgpa: rawItem.minCgpa ?? null,
+            maxActiveBacklogs: rawItem.maxActiveBacklogs ?? null,
+            eligibleBranches: rawItem.eligibleBranches,
+            eligibleDegrees: rawItem.eligibleDegrees,
+            eligibleGradYears: rawItem.eligibleGradYears,
+            description: rawItem.description,
+            eligibilityNotes: rawItem.eligibilityNotes ?? null,
+            contentHash,
+            lastSeenAt: now,
+            missingRunCount: 0,
+            postedAt: rawItem.postedAt ? new Date(rawItem.postedAt) : now,
+            deadlineAt: rawItem.deadlineAt
+              ? new Date(rawItem.deadlineAt)
+              : null,
+            skills: {
+              create: skillRecords
+            }
+          }
+        });
+
+        await tx.jobHistory.create({
+          data: {
+            jobId: created.id,
+            action: "CREATED",
+            changedFields: ["status"],
+            reason: `Ingested from ${source.slug}`
+          }
+        });
+
+        itemsCreated += 1;
+        continue;
+      }
+
+      const wasClosed =
+        existingJob.status === "POSSIBLY_CLOSED" ||
+        existingJob.status === "EXPIRED";
+      const hasHashChanged = existingJob.contentHash !== contentHash;
+
+      if (!hasHashChanged && !wasClosed) {
+        await tx.job.update({
+          where: { id: existingJob.id },
+          data: {
+            lastSeenAt: now,
+            missingRunCount: 0
+          }
+        });
+        continue;
+      }
+
+      const changedFields = detectChangedFields(existingJob, rawItem);
+
+      await tx.job.update({
+        where: { id: existingJob.id },
+        data: {
+          title: rawItem.title,
+          companyId: company.id,
+          externalId: rawItem.externalId,
+          canonicalUrl: normalizedUrl,
+          applyUrl: rawItem.applyUrl,
+          opportunityType: rawItem.opportunityType,
+          workMode: rawItem.workMode,
+          status: "ACTIVE",
+          location: rawItem.location,
+          isIndiaRemote: rawItem.isIndiaRemote,
+          stipendMin: rawItem.stipendMin ?? null,
+          stipendMax: rawItem.stipendMax ?? null,
+          ctcMinLpa: rawItem.ctcMinLpa ?? null,
+          ctcMaxLpa: rawItem.ctcMaxLpa ?? null,
+          durationMonths: rawItem.durationMonths ?? null,
+          minCgpa: rawItem.minCgpa ?? null,
+          maxActiveBacklogs: rawItem.maxActiveBacklogs ?? null,
+          eligibleBranches: rawItem.eligibleBranches,
+          eligibleDegrees: rawItem.eligibleDegrees,
+          eligibleGradYears: rawItem.eligibleGradYears,
+          description: rawItem.description,
+          eligibilityNotes: rawItem.eligibilityNotes ?? null,
+          contentHash,
+          lastSeenAt: now,
+          missingRunCount: 0,
+          closedAt: null,
+          postedAt: rawItem.postedAt
+            ? new Date(rawItem.postedAt)
+            : existingJob.postedAt,
+          deadlineAt: rawItem.deadlineAt
+            ? new Date(rawItem.deadlineAt)
+            : existingJob.deadlineAt,
+          skills: {
+            deleteMany: {},
+            create: skillRecords
+          }
+        }
+      });
+
+      await tx.jobHistory.create({
+        data: {
+          jobId: existingJob.id,
+          action: wasClosed ? "REOPENED" : "UPDATED",
+          changedFields: wasClosed
+            ? ["status", ...changedFields]
+            : changedFields,
+          previousSnapshot: {
+            status: existingJob.status,
+            title: existingJob.title,
+            location: existingJob.location,
+            contentHash: existingJob.contentHash
+          } as Prisma.InputJsonValue,
+          reason: wasClosed
+            ? `Listing reappeared on ${source.slug}`
+            : `Detected field updates on ${source.slug}`
+        }
+      });
+
+      itemsUpdated += 1;
+    }
+
+    // Mark disappeared ACTIVE listings from this source as POSSIBLY_CLOSED
+    if (input.isFullSnapshot) {
+      const activeJobsForSource = await tx.job.findMany({
+        where: {
+          sourceId: source.id,
+          status: "ACTIVE"
+        },
+        select: {
+          id: true,
+          externalId: true,
+          canonicalUrl: true,
+          title: true
+        }
+      });
+
+      for (const activeJob of activeJobsForSource) {
+        const stillSeenByExternalId =
+          activeJob.externalId !== null &&
+          seenExternalIds.has(activeJob.externalId);
+        const stillSeenByUrl = seenCanonicalUrls.has(
+          normalizeCanonicalUrl(activeJob.canonicalUrl)
+        );
+
+        if (!stillSeenByExternalId && !stillSeenByUrl) {
+          await tx.job.update({
+            where: { id: activeJob.id },
+            data: {
+              status: "POSSIBLY_CLOSED",
+              missingRunCount: { increment: 1 },
+              closedAt: now
+            }
+          });
+
+          await tx.jobHistory.create({
+            data: {
+              jobId: activeJob.id,
+              action: "MARKED_POSSIBLY_CLOSED",
+              changedFields: ["status"],
+              previousSnapshot: {
+                status: "ACTIVE",
+                title: activeJob.title
+              } as Prisma.InputJsonValue,
+              reason: `Listing no longer present in full snapshot from ${source.slug}`
+            }
+          });
+
+          itemsMarkedClosed += 1;
+        }
+      }
+    }
+
+    const updatedSource = await tx.jobSource.update({
+      where: { id: source.id },
+      data: {
+        lastFetchedAt: now,
+        lastSuccessAt: now,
+        consecutiveFailures: 0,
+        healthStatus: "HEALTHY",
+        lastErrorMessage: null
+      }
+    });
+
+    const fetchRun = await tx.fetchRun.create({
+      data: {
+        sourceId: source.id,
+        status: "COMPLETED",
+        startedAt: now,
+        finishedAt: now,
+        durationMs: input.durationMs ?? null,
+        itemsFound: input.items.length,
+        itemsCreated,
+        itemsUpdated,
+        itemsMarkedClosed,
+        itemsSkipped,
+        metadata: (input.metadata ?? {}) as Prisma.InputJsonValue
+      },
+      include: {
+        source: { select: { slug: true, name: true } }
+      }
+    });
+
+    return {
+      source: serializeSource(updatedSource),
+      fetchRun: serializeFetchRun(fetchRun)
+    };
+  });
+
+  return result;
+}
