@@ -5,6 +5,7 @@ import { createHealthRouter } from "./health/health.routes";
 import type { HealthCheckDeps } from "./health/health.service";
 import { createIngestionRouter } from "./ingestion/ingestion.routes";
 import { createAlertsRouter } from "./alerts/alerts.routes";
+import { createApplicationsRouter } from "./applications/applications.routes";
 import { createJobsRouter } from "./jobs/jobs.routes";
 import { createMatchesRouter } from "./matching/matching.routes";
 import { createProfileRouter } from "./profile/profile.routes";
@@ -29,6 +30,7 @@ export function createV1Router(options?: {
         jobs: "/api/v1/jobs",
         matches: "/api/v1/matches",
         alerts: "/api/v1/alerts",
+        applications: "/api/v1/applications",
         savedJobs: "/api/v1/saved-jobs",
         resumes: "/api/v1/resumes",
         ingestion: "/api/v1/ingestion"
@@ -42,6 +44,7 @@ export function createV1Router(options?: {
   router.use("/jobs", createJobsRouter());
   router.use("/matches", createMatchesRouter());
   router.use("/alerts", createAlertsRouter());
+  router.use("/applications", createApplicationsRouter());
   router.use("/saved-jobs", createSavedJobsRouter());
   router.use("/resumes", createResumesRouter());
   router.use("/ingestion", createIngestionRouter());
