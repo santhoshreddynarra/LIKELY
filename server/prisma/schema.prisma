@@ -71,14 +71,17 @@ enum JobHistoryAction {
 }
 
 model User {
-  id              String   @id @default(cuid())
-  email           String   @unique
-  passwordHash    String?
-  fullName        String
-  role            UserRole @default(STUDENT)
-  isEmailVerified Boolean  @default(false)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                    String    @id @default(cuid())
+  email                 String    @unique
+  passwordHash          String?
+  fullName              String
+  role                  UserRole  @default(STUDENT)
+  isEmailVerified       Boolean   @default(false)
+  onboardingCompleted   Boolean   @default(false)
+  onboardingStep        Int       @default(1)
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   profile       StudentProfile?
   resumes       Resume[]
@@ -91,10 +94,10 @@ model User {
 model StudentProfile {
   id             String   @id @default(cuid())
   userId         String   @unique
-  collegeName    String
-  degree         String
-  branch         String
-  graduationYear Int
+  collegeName    String?
+  degree         String?
+  branch         String?
+  graduationYear Int?
   cgpa           Float?
   activeBacklogs Int      @default(0)
   city           String?
@@ -278,6 +281,7 @@ model Notification {
 model UserPreference {
   id                    String            @id @default(cuid())
   userId                String            @unique
+  preferredRoles        String[]          @default([])
   preferredTypes        OpportunityType[] @default([])
   preferredWorkModes    WorkMode[]        @default([])
   preferredLocations    String[]          @default([])

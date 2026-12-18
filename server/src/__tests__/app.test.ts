@@ -7,6 +7,9 @@ beforeAll(() => {
   process.env.DATABASE_URL =
     process.env.DATABASE_URL ||
     "postgresql://likely:likely_dev_password@localhost:5432/likely_dev?schema=public";
+  process.env.JWT_SECRET =
+    process.env.JWT_SECRET ||
+    "test-only-jwt-signing-key-minimum-32-chars";
 });
 
 describe("Express app foundation", () => {

@@ -94,13 +94,93 @@ export interface JobListQuery {
 export interface StudentProfileSummary {
   id: string;
   userId: string;
-  collegeName: string;
-  degree: string;
-  branch: string;
-  graduationYear: number;
+  collegeName: string | null;
+  degree: string | null;
+  branch: string | null;
+  graduationYear: number | null;
   cgpa: number | null;
   activeBacklogs: number;
   city: string | null;
   state: string | null;
+  phone: string | null;
   skills: string[];
+  linkedinUrl: string | null;
+  githubUrl: string | null;
+  portfolioUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserPreferenceSummary {
+  id: string;
+  userId: string;
+  preferredRoles: string[];
+  preferredTypes: OpportunityType[];
+  preferredWorkModes: WorkMode[];
+  preferredLocations: string[];
+  minStipendInr: number | null;
+  minCtcLpa: number | null;
+  emailAlertsEnabled: boolean;
+  realtimeAlertsEnabled: boolean;
+  digestFrequency: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  isEmailVerified: boolean;
+  onboardingCompleted: boolean;
+  onboardingStep: number;
+  onboardingCompletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentAccountPayload {
+  user: AuthUser;
+  profile: StudentProfileSummary | null;
+  preference: UserPreferenceSummary | null;
+}
+
+export interface RegisterRequest {
+  fullName: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface UpdateProfileAndOnboardingRequest {
+  fullName?: string;
+  collegeName?: string | null;
+  degree?: string | null;
+  branch?: string | null;
+  graduationYear?: number | null;
+  cgpa?: number | null;
+  activeBacklogs?: number;
+  city?: string | null;
+  state?: string | null;
+  phone?: string | null;
+  skills?: string[];
+  linkedinUrl?: string | null;
+  githubUrl?: string | null;
+  portfolioUrl?: string | null;
+  preferredRoles?: string[];
+  preferredTypes?: OpportunityType[];
+  preferredWorkModes?: WorkMode[];
+  preferredLocations?: string[];
+  minStipendInr?: number | null;
+  minCtcLpa?: number | null;
+  emailAlertsEnabled?: boolean;
+  realtimeAlertsEnabled?: boolean;
+  digestFrequency?: string;
+  onboardingStep?: number;
+  onboardingCompleted?: boolean;
 }

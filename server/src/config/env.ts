@@ -15,11 +15,21 @@ const envSchema = z.object({
   REDIS_URL: z.string().url().optional().or(z.literal("")),
   CORS_ORIGINS: z.string().default("http://localhost:5173"),
   API_VERSION: z.string().default("v1"),
-  SOCKET_CORS_ORIGIN: z.string().default("http://localhost:5173")
+  SOCKET_CORS_ORIGIN: z.string().default("http://localhost:5173"),
+  JWT_SECRET: z
+    .string()
+    .min(32, "JWT_SECRET must be at least 32 characters"),
+  JWT_EXPIRES_IN: z.string().default("7d"),
+  AUTH_COOKIE_NAME: z.string().min(1).default("likely_session"),
+  COOKIE_SECURE: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((val) => (val === undefined ? undefined : val === "true"))
 });
 
-export type AppEnv = z.infer<typeof envSchema> & {
+export type AppEnv = Omit<z.infer<typeof envSchema>, "COOKIE_SECURE"> & {
   corsOriginsList: string[];
+  cookieSecure: boolean;
 };
 
 export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
@@ -36,10 +46,23 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+  const cookieSecure =
+    parsed.data.COOKIE_SECURE ?? parsed.data.NODE_ENV === "production";
+
   return {
-    ...parsed.data,
+    NODE_ENV: parsed.data.NODE_ENV,
+    PORT: parsed.data.PORT,
+    LOG_LEVEL: parsed.data.LOG_LEVEL,
+    DATABASE_URL: parsed.data.DATABASE_URL,
     REDIS_URL: parsed.data.REDIS_URL || undefined,
-    corsOriginsList
+    CORS_ORIGINS: parsed.data.CORS_ORIGINS,
+    API_VERSION: parsed.data.API_VERSION,
+    SOCKET_CORS_ORIGIN: parsed.data.SOCKET_CORS_ORIGIN,
+    JWT_SECRET: parsed.data.JWT_SECRET,
+    JWT_EXPIRES_IN: parsed.data.JWT_EXPIRES_IN,
+    AUTH_COOKIE_NAME: parsed.data.AUTH_COOKIE_NAME,
+    corsOriginsList,
+    cookieSecure
   };
 }
 
