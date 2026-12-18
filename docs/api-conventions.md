@@ -13,6 +13,7 @@
   - `GET /api/v1/matches/recommended` (`limit`, `page`, `eligibility`, `includeIneligible`, `opportunityType`, `workMode`), `GET /api/v1/matches/jobs/:identifier`, `POST /api/v1/matches/recalculate` (session-authenticated, backed by PostgreSQL `JobMatch` cache)
   - `GET /api/v1/alerts/notifications` (`page`, `limit`, `unreadOnly`), `PATCH /api/v1/alerts/notifications/:id/read`, `POST /api/v1/alerts/notifications/read-all`, `GET/PATCH /api/v1/alerts/preferences`, `GET/POST/PATCH/DELETE /api/v1/alerts/saved-searches` (session-authenticated)
   - `GET /api/v1/applications` (`status`), `POST /api/v1/applications/prepare`, `GET/PATCH/DELETE /api/v1/applications/:id`, `PATCH /api/v1/applications/:id/answers`, `POST /api/v1/applications/:id/questions` (owner-scoped, session-authenticated; enforces manual confirmation before `APPLIED`)
+  - `GET /api/v1/admin/overview`, `GET /api/v1/admin/sources`, `PATCH /api/v1/admin/sources/:id`, `POST /api/v1/admin/sources/:id/retry`, `GET /api/v1/admin/fetch-runs`, `GET /api/v1/admin/jobs`, `GET /api/v1/admin/jobs/:id`, `PATCH /api/v1/admin/jobs/:id/review`, `GET /api/v1/admin/audit-logs` (`ADMIN` role required; secret/credential redaction + immutable `AdminAuditLog` trail)
   - `GET /api/v1/ingestion/sources`, `GET /api/v1/ingestion/runs`
   - `POST /api/v1/ingestion/sources/sync`, `POST /api/v1/ingestion/ingest` (service-token protected via `X-Ingestion-Token`)
 
@@ -66,3 +67,4 @@ All responses implement the contracts exported by `@likely/shared`:
 - Authentication issues a signed JWT stored inside an `HttpOnly`, `SameSite=Lax` cookie (`likely_session` by default; `Secure` in production).
 - Tokens and password hashes are never returned in JSON API payloads.
 - Protected routes require a valid session cookie enforced by `requireAuth` middleware.
+- Administrator endpoints enforce `role === "ADMIN"` via `requireAdmin` (returning `403 FORBIDDEN` for non-admin sessions) and sanitize all source configs and run metadata so secrets/credentials are never exposed.

@@ -8,6 +8,7 @@ import {
 } from "@/features/auth/ProtectedRoute";
 import { NotificationsRealtimeBridge } from "@/features/alerts/NotificationsRealtimeBridge";
 import { AlertsPage } from "@/pages/AlertsPage";
+import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import { ApplicationsPage } from "@/pages/ApplicationsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { JobDetailPage } from "@/pages/JobDetailPage";
@@ -104,6 +105,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <ApplicationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute requireAdmin>
+                    <AdminDashboardPage />
                   </ProtectedRoute>
                 }
               />

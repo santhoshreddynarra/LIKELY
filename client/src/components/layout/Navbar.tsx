@@ -27,6 +27,7 @@ export function Navbar({
   const isResumes = location.pathname.startsWith("/resumes");
   const isAlerts = location.pathname.startsWith("/alerts");
   const isApplications = location.pathname.startsWith("/applications");
+  const isAdmin = location.pathname.startsWith("/admin");
   const isAuthenticated = Boolean(auth?.isAuthenticated && auth.user);
 
   const notificationsQuery = useQuery({
@@ -138,6 +139,18 @@ export function Navbar({
               >
                 Applications
               </Link>
+              {auth?.user?.role === "ADMIN" ? (
+                <Link
+                  to="/admin"
+                  className={
+                    isAdmin
+                      ? "text-accent font-semibold"
+                      : "hover:text-ink transition-colors"
+                  }
+                >
+                  Admin
+                </Link>
+              ) : null}
             </>
           ) : null}
         </nav>
@@ -279,6 +292,15 @@ export function Navbar({
                 >
                   Applications
                 </Link>
+                {auth?.user?.role === "ADMIN" ? (
+                  <Link
+                    to="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-1 hover:text-ink"
+                  >
+                    Admin
+                  </Link>
+                ) : null}
                 <Link
                   to="/profile"
                   onClick={() => setMobileMenuOpen(false)}

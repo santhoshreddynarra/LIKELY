@@ -170,6 +170,14 @@ Students prepare, review, and track applications at `/applications` (never auto-
 - **Supported Portal Question Extraction & Safe Autofill:** Extracts questions from Greenhouse public Job Board APIs, Lever public schemas, and unauthenticated public forms—strictly aborting without bypass whenever CAPTCHAs, login walls, or `401/403` restrictions appear—and allows pasting custom portal questions.
 - **Fact-Grounded Drafts & Tracker:** Drafts concise answers exclusively from verified profile/resume facts (all defaulting to `approved: false`), supports inline editing, approval, clipboard copy, manual portal launch logging, and full audit history across all 8 statuses (`Interested`, `Saved`, `Applied`, `Online assessment`, `Interview`, `Selected`, `Rejected`, `Withdrawn`).
 
+### 12. Admin & Source Monitoring (Phase 9)
+
+Authorized `ADMIN` operators can monitor and manage platform operations at `/admin` and `/api/v1/admin/*`:
+- **Role-Based Access Control:** Enforced both in the Express backend (`requireAuth` + `requireAdmin`, rejecting unauthenticated calls with `401` and non-admin `STUDENT` sessions with `403 FORBIDDEN`) and in React routing (`<ProtectedRoute requireAdmin>`).
+- **Platform & Worker Telemetry:** Displays total/active/flagged jobs, jobs discovered today and over 24h, duplicate skip counters (`FetchRun.itemsSkipped`), source health breakdown, Redis + BullMQ queue depths, notification worker status, and per-channel notification delivery statistics (`IN_APP`, `EMAIL`, `TELEGRAM`).
+- **Source & Job Operations:** Supports viewing failed fetch logs, toggling sources active/paused, triggering guarded manual source retries, inspecting normalized job fields, and flagging/resolving inaccurate listings (`Job.needsReview` + `JobHistory` + automatic match recalculation).
+- **Secret Protection & Audit Logs:** `redactSensitiveJson` masks credentials, API keys, tokens, and URL userinfo across source configs and run metadata, while every administrative mutation writes an immutable entry to `AdminAuditLog`.
+
 ---
 
 ## Testing & Verification

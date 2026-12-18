@@ -1,5 +1,10 @@
 import type {
   AddCustomQuestionRequest,
+  AdminAuditLogSummary,
+  AdminFetchRunSummary,
+  AdminJobInspectionSummary,
+  AdminOverviewStats,
+  AdminSourceSummary,
   ApiErrorResponse,
   ApiSuccessResponse,
   ApplicationListResponse,
@@ -7,22 +12,28 @@ import type {
   ApplicationSummary,
   CreateSavedSearchRequest,
   EligibilityStatus,
+  FetchRunStatus,
   HealthCheckPayload,
   JobListQuery,
   JobMatchSummary,
+  JobStatus,
   JobSummary,
   LoginRequest,
   NotificationListResponse,
   NotificationSummary,
   OpportunityType,
+  PaginationMeta,
   PrepareApplicationRequest,
   RecalculateMatchesResponse,
   RecommendedMatchesResponse,
   RegisterRequest,
   ResumeSummary,
+  RetrySourceResponse,
+  ReviewAdminJobRequest,
   SavedJobSummary,
   SavedSearchSummary,
   StudentAccountPayload,
+  UpdateAdminSourceRequest,
   UpdateAlertPreferencesRequest,
   UpdateApplicationAnswersRequest,
   UpdateApplicationRequest,
@@ -382,4 +393,106 @@ export async function deleteApplication(
     ApiSuccessResponse<{ id: string; deleted: true }>
   >(`/v1/applications/${encodeURIComponent(id)}`);
   return response.data.data;
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverviewStats> {
+  const response = await apiClient.get<ApiSuccessResponse<AdminOverviewStats>>(
+    "/v1/admin/overview"
+  );
+  return response.data.data;
+}
+
+export async function fetchAdminSources(): Promise<AdminSourceSummary[]> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<AdminSourceSummary[]>
+  >("/v1/admin/sources");
+  return response.data.data;
+}
+
+export async function updateAdminSource(
+  id: string,
+  payload: UpdateAdminSourceRequest
+): Promise<AdminSourceSummary> {
+  const response = await apiClient.patch<ApiSuccessResponse<AdminSourceSummary>>(
+    `/v1/admin/sources/${encodeURIComponent(id)}`,
+    payload
+  );
+  return response.data.data;
+}
+
+export async function retryAdminSource(
+  id: string
+): Promise<RetrySourceResponse> {
+  const response = await apiClient.post<ApiSuccessResponse<RetrySourceResponse>>(
+    `/v1/admin/sources/${encodeURIComponent(id)}/retry`
+  );
+  return response.data.data;
+}
+
+export async function fetchAdminFetchRuns(params?: {
+  status?: FetchRunStatus;
+  sourceId?: string;
+  limit?: number;
+}): Promise<AdminFetchRunSummary[]> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<AdminFetchRunSummary[]>
+  >("/v1/admin/fetch-runs", { params });
+  return response.data.data;
+}
+
+export async function fetchAdminJobs(params?: {
+  search?: string;
+  status?: JobStatus;
+  sourceId?: string;
+  needsReview?: boolean;
+  page?: number;
+  limit?: number;
+}): Promise<{
+  items: AdminJobInspectionSummary[];
+  meta?: PaginationMeta;
+}> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<AdminJobInspectionSummary[]>
+  >("/v1/admin/jobs", { params });
+  return {
+    items: response.data.data,
+    meta: response.data.meta
+  };
+}
+
+export async function fetchAdminJobById(
+  id: string
+): Promise<AdminJobInspectionSummary> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<AdminJobInspectionSummary>
+  >(`/v1/admin/jobs/${encodeURIComponent(id)}`);
+  return response.data.data;
+}
+
+export async function reviewAdminJob(
+  id: string,
+  payload: ReviewAdminJobRequest
+): Promise<AdminJobInspectionSummary> {
+  const response = await apiClient.patch<
+    ApiSuccessResponse<AdminJobInspectionSummary>
+  >(`/v1/admin/jobs/${encodeURIComponent(id)}/review`, payload);
+  return response.data.data;
+}
+
+export async function fetchAdminAuditLogs(params?: {
+  page?: number;
+  limit?: number;
+  action?: string;
+  targetType?: string;
+}): Promise<{
+  items: AdminAuditLogSummary[];
+  meta?: PaginationMeta;
+}> {
+  const response = await apiClient.get<
+    ApiSuccessResponse<AdminAuditLogSummary[]>
+  >("/v1/admin/audit-logs", { params });
+  return {
+    items: response.data.data,
+    meta: response.data.meta
+  };
 }
