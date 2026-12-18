@@ -6,7 +6,7 @@ import {
   clearSessionCookie,
   verifySessionToken
 } from "../services/authToken";
-import { UnauthorizedError } from "../utils/appError";
+import { ForbiddenError, UnauthorizedError } from "../utils/appError";
 
 const authUserSelect = {
   id: true,
@@ -86,6 +86,25 @@ export async function requireAuth(
   } catch (err) {
     next(err);
   }
+}
+
+export function requireAdmin(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  const authUser = getOptionalAuthUser(res);
+  if (!authUser) {
+    next(new UnauthorizedError("Please sign in to continue", "AUTH_REQUIRED"));
+    return;
+  }
+
+  if (authUser.role !== "ADMIN") {
+    next(new ForbiddenError("Administrator privileges required"));
+    return;
+  }
+
+  next();
 }
 
 export async function optionalAuth(

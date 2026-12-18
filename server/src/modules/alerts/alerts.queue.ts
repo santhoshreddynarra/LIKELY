@@ -175,6 +175,10 @@ export function startNotificationWorker(): Worker<AlertQueueJobData> | null {
   return notificationWorker;
 }
 
+export function isNotificationWorkerRunning(): boolean {
+  return notificationWorker !== null;
+}
+
 export async function closeNotificationWorker(): Promise<void> {
   if (notificationWorker) {
     await notificationWorker.close();
