@@ -30,7 +30,13 @@ import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/features/auth/AuthContext";
 import { OpportunityCard } from "@/features/opportunities/OpportunityCard";
 import { OpportunityDetailModal } from "@/features/opportunities/OpportunityDetailModal";
-import { fetchJobs, fetchSavedJobs, saveJob, unsaveJob } from "@/lib/api";
+import {
+  fetchJobs,
+  fetchResumes,
+  fetchSavedJobs,
+  saveJob,
+  unsaveJob
+} from "@/lib/api";
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -48,6 +54,11 @@ export function DashboardPage() {
   const savedJobsQuery = useQuery({
     queryKey: ["saved-jobs"],
     queryFn: fetchSavedJobs
+  });
+
+  const resumesQuery = useQuery({
+    queryKey: ["resumes"],
+    queryFn: fetchResumes
   });
 
   const saveMutation = useMutation({
@@ -342,13 +353,22 @@ export function DashboardPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <FileText className="h-4 w-4 text-accent" />
-                <Badge variant="neutral">Phase 5</Badge>
+                <Badge variant="accent">
+                  {resumesQuery.data?.length ?? 0} uploaded
+                </Badge>
               </div>
-              <CardTitle className="mt-2">Resume Matcher</CardTitle>
+              <CardTitle className="mt-2">Resume Intelligence</CardTitle>
               <CardDescription>
-                Upload a PDF resume to inspect skill overlap against role
-                descriptions.
+                Upload PDF or DOCX resume versions, review extracted skills &
+                projects, and sync to your profile.
               </CardDescription>
+              <div className="pt-2">
+                <Link to="/resumes">
+                  <Button variant="outline" size="sm">
+                    Manage Resumes
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
           </Card>
 

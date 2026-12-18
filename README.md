@@ -136,6 +136,17 @@ python -m ingestion.runner --dry-run --source razorpay-greenhouse
 python -m ingestion.runner
 ```
 
+### 8. Resume Upload, Private Storage & Parsing (Phase 5)
+
+Python extraction dependencies (`pdfplumber`, `python-docx`, `pydantic`) are installed via `ingestion/requirements.txt` and invoked automatically by the Node backend using `PYTHON_EXECUTABLE`.
+
+Configure private resume storage in `.env`:
+- **Local private storage (default):** `STORAGE_PROVIDER=local`, `STORAGE_LOCAL_ROOT=./.storage/resumes` (gitignored, never served statically)
+- **S3-compatible private bucket:** `STORAGE_PROVIDER=s3` with `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`
+- **Upload limit:** `RESUME_MAX_SIZE_MB=5` (accepts text-based `.pdf` and `.docx`; rejects malformed/unsupported formats and flags scanned image PDFs as `SCANNED_PDF`)
+
+Students can upload multiple resume versions, review and edit extracted structured JSON, sync skills/education to their profile, securely download originals via `/api/v1/resumes/:id/download`, or delete versions at `/resumes`.
+
 ---
 
 ## Testing & Verification

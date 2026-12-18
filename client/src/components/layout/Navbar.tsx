@@ -22,6 +22,7 @@ export function Navbar({
   const isWorkspace = location.pathname.startsWith("/workspace");
   const isJobs = location.pathname.startsWith("/jobs");
   const isDashboard = location.pathname.startsWith("/dashboard");
+  const isResumes = location.pathname.startsWith("/resumes");
   const isAuthenticated = Boolean(auth?.isAuthenticated && auth.user);
 
   const handleLogout = async () => {
@@ -85,16 +86,28 @@ export function Navbar({
             Workspace
           </Link>
           {isAuthenticated ? (
-            <Link
-              to="/dashboard"
-              className={
-                isDashboard
-                  ? "text-accent font-semibold"
-                  : "hover:text-ink transition-colors"
-              }
-            >
-              Dashboard
-            </Link>
+            <>
+              <Link
+                to="/dashboard"
+                className={
+                  isDashboard
+                    ? "text-accent font-semibold"
+                    : "hover:text-ink transition-colors"
+                }
+              >
+                Dashboard
+              </Link>
+              <Link
+                to="/resumes"
+                className={
+                  isResumes
+                    ? "text-accent font-semibold"
+                    : "hover:text-ink transition-colors"
+                }
+              >
+                Resumes
+              </Link>
+            </>
           ) : null}
         </nav>
 
@@ -201,6 +214,13 @@ export function Navbar({
                   className="py-1 text-accent font-semibold"
                 >
                   Dashboard
+                </Link>
+                <Link
+                  to="/resumes"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-1 hover:text-ink"
+                >
+                  Resumes
                 </Link>
                 <Link
                   to="/profile"

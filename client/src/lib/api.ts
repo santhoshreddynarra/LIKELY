@@ -6,9 +6,11 @@ import type {
   JobSummary,
   LoginRequest,
   RegisterRequest,
+  ResumeSummary,
   SavedJobSummary,
   StudentAccountPayload,
-  UpdateProfileAndOnboardingRequest
+  UpdateProfileAndOnboardingRequest,
+  UpdateResumeReviewRequest
 } from "@likely/shared";
 import axios, { AxiosError } from "axios";
 
@@ -132,4 +134,51 @@ export async function updateStudentProfile(
     ApiSuccessResponse<StudentAccountPayload>
   >("/v1/profile", payload);
   return response.data.data;
+}
+
+export async function fetchResumes(): Promise<ResumeSummary[]> {
+  const response = await apiClient.get<ApiSuccessResponse<ResumeSummary[]>>(
+    "/v1/resumes"
+  );
+  return response.data.data;
+}
+
+export async function uploadResumeFile(
+  formData: FormData
+): Promise<ResumeSummary> {
+  const response = await apiClient.post<ApiSuccessResponse<ResumeSummary>>(
+    "/v1/resumes",
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data"
+      },
+      timeout: 30000
+    }
+  );
+  return response.data.data;
+}
+
+export async function updateResumeReview(
+  id: string,
+  payload: UpdateResumeReviewRequest
+): Promise<ResumeSummary> {
+  const response = await apiClient.patch<ApiSuccessResponse<ResumeSummary>>(
+    `/v1/resumes/${encodeURIComponent(id)}`,
+    payload
+  );
+  return response.data.data;
+}
+
+export async function deleteResumeFile(
+  id: string
+): Promise<{ id: string; deleted: true }> {
+  const response = await apiClient.delete<
+    ApiSuccessResponse<{ id: string; deleted: true }>
+  >(`/v1/resumes/${encodeURIComponent(id)}`);
+  return response.data.data;
+}
+
+export function getResumeDownloadUrl(id: string): string {
+  return `${baseURL}/v1/resumes/${encodeURIComponent(id)}/download`;
 }

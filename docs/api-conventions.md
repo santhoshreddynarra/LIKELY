@@ -9,6 +9,7 @@
   - `GET /api/v1/profile`, `PUT /api/v1/profile`, `PATCH /api/v1/profile`
   - `GET /api/v1/jobs` (filters: `search`, `opportunityType`, `workMode`, `gradYear`, `degree`, `branch`, `location`, `skills`, `minStipendInr`, `minCtcLpa`, `hasCompensation`, `postedWithinDays`, `savedOnly`, `sort=recent|relevance`, `page`, `limit`), `GET /api/v1/jobs/:identifier`
   - `GET /api/v1/saved-jobs`, `POST /api/v1/saved-jobs/:jobId`, `DELETE /api/v1/saved-jobs/:jobId` (session-authenticated)
+  - `GET /api/v1/resumes`, `POST /api/v1/resumes` (multipart `file` `.pdf`/`.docx`, optional `title`, `isPrimary`), `GET /api/v1/resumes/:id`, `PATCH /api/v1/resumes/:id`, `GET /api/v1/resumes/:id/download`, `DELETE /api/v1/resumes/:id` (owner-scoped, session-authenticated)
   - `GET /api/v1/ingestion/sources`, `GET /api/v1/ingestion/runs`
   - `POST /api/v1/ingestion/sources/sync`, `POST /api/v1/ingestion/ingest` (service-token protected via `X-Ingestion-Token`)
 

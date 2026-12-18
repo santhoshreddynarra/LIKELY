@@ -14,6 +14,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { RegisterPage } from "@/pages/RegisterPage";
+import { ResumesPage } from "@/pages/ResumesPage";
 import { WorkspacePage } from "@/pages/WorkspacePage";
 
 const queryClient = new QueryClient({
@@ -75,6 +76,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <ProfilePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/resumes"
+                element={
+                  <ProtectedRoute>
+                    <ResumesPage />
                   </ProtectedRoute>
                 }
               />
