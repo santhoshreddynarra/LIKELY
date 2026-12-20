@@ -15,14 +15,14 @@ async function main() {
     update: {
       name: "Likely Curated Preview",
       sourceType: "MANUAL",
-      baseUrl: "https://example.invalid/curated",
+      baseUrl: "manual://likely-curated-preview",
       isActive: true
     },
     create: {
       name: "Likely Curated Preview",
       slug: "likely-curated-preview",
       sourceType: "MANUAL",
-      baseUrl: "https://example.invalid/curated",
+      baseUrl: "manual://likely-curated-preview",
       isActive: true
     }
   });
@@ -31,7 +31,7 @@ async function main() {
     {
       name: "Razorflow Payments",
       slug: "razorflow-payments",
-      websiteUrl: "https://example.invalid/razorflow",
+      websiteUrl: null,
       industry: "Fintech Infrastructure",
       headquarters: "Bengaluru, Karnataka",
       description: "Developer-first payment and treasury infrastructure for Indian businesses.",
@@ -40,7 +40,7 @@ async function main() {
     {
       name: "Kitegrid Logistics",
       slug: "kitegrid-logistics",
-      websiteUrl: "https://example.invalid/kitegrid",
+      websiteUrl: null,
       industry: "Supply Chain & Commerce",
       headquarters: "Gurugram, Haryana",
       description: "Hyperlocal dispatch and warehouse automation across Indian metros.",
@@ -49,7 +49,7 @@ async function main() {
     {
       name: "VerveStack Cloud",
       slug: "vervestack-cloud",
-      websiteUrl: "https://example.invalid/vervestack",
+      websiteUrl: null,
       industry: "Developer SaaS",
       headquarters: "Hyderabad, Telangana",
       description: "Observability and reliability tooling built for modern product teams.",
@@ -58,7 +58,7 @@ async function main() {
     {
       name: "Neev Analytics",
       slug: "neev-analytics",
-      websiteUrl: "https://example.invalid/neev",
+      websiteUrl: null,
       industry: "Enterprise Data",
       headquarters: "Pune, Maharashtra",
       description: "Decision intelligence and telemetry products for financial workflows.",
@@ -104,8 +104,11 @@ async function main() {
         "Work alongside platform engineers to build resilient TypeScript and PostgreSQL services for merchant payouts and reconciliation workflows.",
       eligibilityNotes:
         "Open to pre-final and final year students with 0 active backlogs and strong fundamentals in data structures, HTTP APIs, and relational databases.",
-      applyUrl: "https://example.invalid/apply/razorflow-swe-intern",
-      canonicalUrl: "https://example.invalid/jobs/razorflow-swe-intern",
+      applyUrl: "",
+      applicationUrl: null,
+      sourceUrl: null,
+      sourcePlatform: null,
+      canonicalUrl: "",
       deadlineAt: daysFromNow(18),
       postedAt: daysFromNow(-2),
       skills: ["TypeScript", "Node.js", "PostgreSQL", "REST APIs"]
@@ -133,8 +136,11 @@ async function main() {
         "Join the core routing and order orchestration team. Focus on low-latency queue processing, Redis caching, and reliable API endpoints.",
       eligibilityNotes:
         "Open to 2025/2026 graduates across branches who demonstrate practical backend project experience.",
-      applyUrl: "https://example.invalid/apply/kitegrid-sde1",
-      canonicalUrl: "https://example.invalid/jobs/kitegrid-sde1",
+      applyUrl: "",
+      applicationUrl: null,
+      sourceUrl: null,
+      sourcePlatform: null,
+      canonicalUrl: "",
       deadlineAt: daysFromNow(12),
       postedAt: daysFromNow(-4),
       skills: ["Node.js", "Redis", "PostgreSQL", "Docker"]
@@ -162,8 +168,11 @@ async function main() {
         "Collaborate with product designers to craft accessible telemetry tables, keyboard-first workflows, and crisp React interfaces.",
       eligibilityNotes:
         "Portfolio or GitHub projects in React and TypeScript valued more than CGPA cutoffs. Open across all Indian colleges.",
-      applyUrl: "https://example.invalid/apply/vervestack-fe-intern",
-      canonicalUrl: "https://example.invalid/jobs/vervestack-fe-intern",
+      applyUrl: "",
+      applicationUrl: null,
+      sourceUrl: null,
+      sourcePlatform: null,
+      canonicalUrl: "",
       deadlineAt: daysFromNow(25),
       postedAt: daysFromNow(-1),
       skills: ["React", "TypeScript", "Tailwind CSS", "Accessibility"]
@@ -191,8 +200,11 @@ async function main() {
         "Build Python data normalization pipelines, SQL quality checks, and analytical reporting APIs for enterprise datasets.",
       eligibilityNotes:
         "Strong SQL and Python scripting skills required; prior internship or open-source data tooling experience is a plus.",
-      applyUrl: "https://example.invalid/apply/neev-data-eng",
-      canonicalUrl: "https://example.invalid/jobs/neev-data-eng",
+      applyUrl: "",
+      applicationUrl: null,
+      sourceUrl: null,
+      sourcePlatform: null,
+      canonicalUrl: "",
       deadlineAt: daysFromNow(9),
       postedAt: daysFromNow(-3),
       skills: ["Python", "SQL", "PostgreSQL", "Pandas"]
@@ -212,6 +224,9 @@ async function main() {
         externalId: item.externalId,
         canonicalUrl: item.canonicalUrl,
         applyUrl: item.applyUrl,
+        applicationUrl: item.applicationUrl,
+        sourceUrl: item.sourceUrl,
+        sourcePlatform: item.sourcePlatform,
         opportunityType: item.opportunityType,
         workMode: item.workMode,
         status: "ACTIVE",
@@ -240,6 +255,9 @@ async function main() {
         externalId: item.externalId,
         canonicalUrl: item.canonicalUrl,
         applyUrl: item.applyUrl,
+        applicationUrl: item.applicationUrl,
+        sourceUrl: item.sourceUrl,
+        sourcePlatform: item.sourcePlatform,
         opportunityType: item.opportunityType,
         workMode: item.workMode,
         status: "ACTIVE",

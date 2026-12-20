@@ -1,4 +1,7 @@
-import type { NotificationSummary } from "@likely/shared";
+import {
+  sanitizeExternalJobUrl,
+  type NotificationSummary
+} from "@likely/shared";
 import nodemailer, { type Transporter } from "nodemailer";
 import { getEnv } from "../../config/env";
 import { getLogger } from "../../config/logger";
@@ -61,16 +64,69 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function sanitizeHttpUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.toString();
-    }
-  } catch {
-    // Fallback below
-  }
-  return "https://example.invalid";
+export function buildEmailAlertContent(payload: EmailAlertPayload): {
+  subject: string;
+  text: string;
+  html: string;
+  safeApplyUrl: string | null;
+} {
+  const safeApplyUrl = sanitizeExternalJobUrl(payload.applyUrl);
+  const subject = `[Likely] ${payload.notification.title}`;
+  const scoreLine =
+    payload.notification.matchScore !== null
+      ? `Match Score: ${payload.notification.matchScore}/100 | Status: ${payload.notification.eligibilityStatus ?? "UNKNOWN"}`
+      : "Personalized Opportunity Alert";
+
+  const actionHtml = safeApplyUrl
+    ? `<a href="${escapeHtml(safeApplyUrl)}" style="display:inline-block;padding:10px 16px;background:#1E4FD8;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">
+          Review &amp; Apply on Official Site
+        </a>`
+    : `<p style="margin: 0; font-size: 13px; color: #525866;">Application link unavailable</p>`;
+
+  const html = `
+      <div style="font-family: Inter, Arial, sans-serif; color: #16181d; max-width: 600px;">
+        <h2 style="margin-bottom: 6px;">${escapeHtml(payload.jobTitle)}</h2>
+        <p style="margin: 0 0 12px; color: #525866;">
+          ${escapeHtml(payload.companyName)} &middot; ${escapeHtml(payload.location)} (${escapeHtml(payload.workMode)})
+        </p>
+        <p style="margin: 0 0 12px; font-weight: 600; color: #1E4FD8;">${escapeHtml(scoreLine)}</p>
+        <p style="margin: 0 0 16px; line-height: 1.5;">${escapeHtml(payload.notification.body)}</p>
+        ${actionHtml}
+      </div>
+    `.trim();
+
+  const text = safeApplyUrl
+    ? `${payload.jobTitle} at ${payload.companyName}\n${scoreLine}\n\n${payload.notification.body}\nApply: ${safeApplyUrl}`
+    : `${payload.jobTitle} at ${payload.companyName}\n${scoreLine}\n\n${payload.notification.body}\nApplication link unavailable`;
+
+  return { subject, text, html, safeApplyUrl };
+}
+
+export function buildTelegramAlertContent(payload: TelegramAlertPayload): {
+  text: string;
+  safeApplyUrl: string | null;
+} {
+  const safeApplyUrl = sanitizeExternalJobUrl(payload.applyUrl);
+  const scoreText =
+    payload.notification.matchScore !== null
+      ? `${payload.notification.matchScore}% (${payload.notification.eligibilityStatus ?? "UNKNOWN"})`
+      : "Matched";
+
+  const linkLine = safeApplyUrl
+    ? `<a href="${escapeHtml(safeApplyUrl)}">Official Application Link</a>`
+    : `Application link unavailable`;
+
+  const text = [
+    `<b>Likely Opportunity Alert</b>`,
+    `<b>${escapeHtml(payload.jobTitle)}</b> — ${escapeHtml(payload.companyName)}`,
+    `Location: ${escapeHtml(payload.location)} (${escapeHtml(payload.workMode)})`,
+    `Eligibility &amp; Score: <code>${escapeHtml(scoreText)}</code>`,
+    ``,
+    escapeHtml(payload.notification.body),
+    linkLine
+  ].join("\n");
+
+  return { text, safeApplyUrl };
 }
 
 let cachedSmtpTransporter: Transporter | null = null;
@@ -120,26 +176,7 @@ export const defaultAlertTransports: AlertDeliveryTransports = {
       throw new PermanentDeliveryError("Invalid recipient email address");
     }
 
-    const safeApplyUrl = sanitizeHttpUrl(payload.applyUrl);
-    const subject = `[Likely] ${payload.notification.title}`;
-    const scoreLine =
-      payload.notification.matchScore !== null
-        ? `Match Score: ${payload.notification.matchScore}/100 | Status: ${payload.notification.eligibilityStatus ?? "UNKNOWN"}`
-        : "Personalized Opportunity Alert";
-
-    const html = `
-      <div style="font-family: Inter, Arial, sans-serif; color: #16181d; max-width: 600px;">
-        <h2 style="margin-bottom: 6px;">${escapeHtml(payload.jobTitle)}</h2>
-        <p style="margin: 0 0 12px; color: #525866;">
-          ${escapeHtml(payload.companyName)} &middot; ${escapeHtml(payload.location)} (${escapeHtml(payload.workMode)})
-        </p>
-        <p style="margin: 0 0 12px; font-weight: 600; color: #1E4FD8;">${escapeHtml(scoreLine)}</p>
-        <p style="margin: 0 0 16px; line-height: 1.5;">${escapeHtml(payload.notification.body)}</p>
-        <a href="${escapeHtml(safeApplyUrl)}" style="display:inline-block;padding:10px 16px;background:#1E4FD8;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">
-          Review &amp; Apply on Official Site
-        </a>
-      </div>
-    `.trim();
+    const { subject, text, html } = buildEmailAlertContent(payload);
 
     const transporter = getOrCreateSmtpTransporter();
     if (!transporter) {
@@ -160,7 +197,7 @@ export const defaultAlertTransports: AlertDeliveryTransports = {
         from: env.SMTP_FROM,
         to: payload.toEmail,
         subject,
-        text: `${payload.jobTitle} at ${payload.companyName}\n${scoreLine}\n\n${payload.notification.body}\nApply: ${safeApplyUrl}`,
+        text,
         html
       });
       return { messageId: info.messageId || `smtp-${Date.now()}` };
@@ -186,21 +223,7 @@ export const defaultAlertTransports: AlertDeliveryTransports = {
       throw new PermanentDeliveryError("Telegram chat ID is required");
     }
 
-    const safeApplyUrl = sanitizeHttpUrl(payload.applyUrl);
-    const scoreText =
-      payload.notification.matchScore !== null
-        ? `${payload.notification.matchScore}% (${payload.notification.eligibilityStatus ?? "UNKNOWN"})`
-        : "Matched";
-
-    const text = [
-      `<b>Likely Opportunity Alert</b>`,
-      `<b>${escapeHtml(payload.jobTitle)}</b> — ${escapeHtml(payload.companyName)}`,
-      `Location: ${escapeHtml(payload.location)} (${escapeHtml(payload.workMode)})`,
-      `Eligibility &amp; Score: <code>${escapeHtml(scoreText)}</code>`,
-      ``,
-      escapeHtml(payload.notification.body),
-      `<a href="${escapeHtml(safeApplyUrl)}">Official Application Link</a>`
-    ].join("\n");
+    const { text } = buildTelegramAlertContent(payload);
 
     if (!env.TELEGRAM_BOT_TOKEN) {
       logger.info(

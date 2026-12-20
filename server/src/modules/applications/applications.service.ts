@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
-import type {
-  ApplicationHistoryEntry,
+import {
+  resolveJobExternalApplicationUrl,
+  sanitizeExternalJobUrl,
+  type ApplicationHistoryEntry,
   ApplicationListResponse,
   ApplicationQuestionDraft,
   ApplicationStatus,
@@ -96,6 +98,11 @@ function serializeApplication(
     (row.extractedQuestions as ApplicationQuestionDraft[] | null) ?? [];
   const autofill = (row.autofillPayload as AutofillBundle | null) ?? null;
 
+  const resolvedExternalUrl =
+    sanitizeExternalJobUrl(row.externalApplyUrl) ??
+    resolveJobExternalApplicationUrl(row.job).url ??
+    "";
+
   return {
     id: row.id,
     userId: row.userId,
@@ -109,7 +116,7 @@ function serializeApplication(
     questions,
     allAnswersApproved: row.allAnswersApproved,
     autofill,
-    externalApplyUrl: row.externalApplyUrl,
+    externalApplyUrl: resolvedExternalUrl,
     portalOpenedAt: row.portalOpenedAt ? row.portalOpenedAt.toISOString() : null,
     appliedAt: row.appliedAt ? row.appliedAt.toISOString() : null,
     statusUpdatedAt: row.statusUpdatedAt.toISOString(),
@@ -334,13 +341,15 @@ export async function prepareApplicationForUser(
   const chosenResume =
     userResumes.find((r) => r.id === chosenResumeId) ?? null;
 
+  const resolvedPortalUrl = resolveJobExternalApplicationUrl(job).url ?? "";
+
   const extraction = await extractApplicationQuestionsFromPortal(
     {
       title: job.title,
       companyName: job.company.name,
       location: job.location,
       workMode: job.workMode,
-      applyUrl: job.applyUrl,
+      applyUrl: resolvedPortalUrl,
       skills: job.skills.map((s) => s.name),
       eligibleGradYears: job.eligibleGradYears
     },
@@ -388,7 +397,7 @@ export async function prepareApplicationForUser(
 
   const autofill = buildSafeAutofillBundle({
     portalSupportLevel: extraction.portalSupportLevel,
-    portalUrl: job.applyUrl,
+    portalUrl: resolvedPortalUrl,
     captchaOrLoginDetected: extraction.captchaOrLoginDetected,
     questions: drafts,
     studentName: userRecord.fullName,
@@ -416,7 +425,7 @@ export async function prepareApplicationForUser(
         draftAnswers: drafts as unknown as Prisma.InputJsonValue,
         autofillPayload: autofill as unknown as Prisma.InputJsonValue,
         allAnswersApproved: false,
-        externalApplyUrl: job.applyUrl
+        externalApplyUrl: resolvedPortalUrl
       },
       update: {
         resumeId: chosenResumeId,

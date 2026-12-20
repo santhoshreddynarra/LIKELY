@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
-import type {
-  FetchRunSummary,
-  IngestionBatchResult,
-  JobSourceSummary
+import {
+  detectSourcePlatform,
+  sanitizeExternalJobUrl,
+  type FetchRunSummary,
+  type IngestionBatchResult,
+  type JobSourceSummary
 } from "@likely/shared";
 import type { JobSource, Prisma } from "@prisma/client";
 import { getPrismaClient } from "../../config/prisma";
@@ -415,6 +417,18 @@ export async function processIngestionBatch(
               idx
         );
 
+      const validAppUrl =
+        sanitizeExternalJobUrl(rawItem.applicationUrl) ??
+        sanitizeExternalJobUrl(rawItem.applyUrl);
+      const validSrcUrl =
+        sanitizeExternalJobUrl(rawItem.sourceUrl) ??
+        sanitizeExternalJobUrl(normalizedUrl);
+      const resolvedPlatform = detectSourcePlatform(
+        validAppUrl ?? validSrcUrl,
+        rawItem.sourcePlatform,
+        source.adapterType
+      );
+
       if (!existingJob) {
         const uniqueSlug = await resolveUniqueJobSlug(tx, rawItem.slug);
         const created = await tx.job.create({
@@ -426,6 +440,9 @@ export async function processIngestionBatch(
             externalId: rawItem.externalId,
             canonicalUrl: normalizedUrl,
             applyUrl: rawItem.applyUrl,
+            applicationUrl: validAppUrl,
+            sourceUrl: validSrcUrl,
+            sourcePlatform: resolvedPlatform,
             opportunityType: rawItem.opportunityType,
             workMode: rawItem.workMode,
             status: "ACTIVE",
@@ -497,6 +514,9 @@ export async function processIngestionBatch(
           externalId: rawItem.externalId,
           canonicalUrl: normalizedUrl,
           applyUrl: rawItem.applyUrl,
+          applicationUrl: validAppUrl,
+          sourceUrl: validSrcUrl,
+          sourcePlatform: resolvedPlatform,
           opportunityType: rawItem.opportunityType,
           workMode: rawItem.workMode,
           status: "ACTIVE",

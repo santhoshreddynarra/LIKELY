@@ -335,4 +335,45 @@ describe("Phase 4 Job Discovery & Saved Jobs Integration", () => {
     );
     expect(detailAfterUnsave.body.data.isSaved).toBe(false);
   });
+
+  it("sanitizes example.invalid links and exposes applicationUrl, sourceUrl, and sourcePlatform", async () => {
+    const prisma = getPrismaClient();
+    const listRes = await request(app).get(`/api/v1/jobs?sourceSlug=${sourceSlug}`);
+    expect(listRes.status).toBe(200);
+    // Legacy example.invalid URLs stored on test jobs must be stripped by serializer
+    for (const item of listRes.body.data as Array<{
+      applyUrl: string;
+      applicationUrl: string | null;
+      sourceUrl: string | null;
+    }>) {
+      expect(item.applyUrl).toBe("");
+      expect(item.applicationUrl).toBeNull();
+      expect(item.sourceUrl).toBeNull();
+    }
+
+    const updated = await prisma.job.update({
+      where: { id: createdJobIds[0] },
+      data: {
+        applicationUrl: "https://boards.greenhouse.io/alphafin/jobs/9001",
+        sourceUrl: "https://www.linkedin.com/jobs/view/9001",
+        sourcePlatform: "Greenhouse"
+      }
+    });
+    expect(updated.applicationUrl).toBe(
+      "https://boards.greenhouse.io/alphafin/jobs/9001"
+    );
+
+    const detailRes = await request(app).get(`/api/v1/jobs/${createdJobIds[0]}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.applyUrl).toBe(
+      "https://boards.greenhouse.io/alphafin/jobs/9001"
+    );
+    expect(detailRes.body.data.applicationUrl).toBe(
+      "https://boards.greenhouse.io/alphafin/jobs/9001"
+    );
+    expect(detailRes.body.data.sourceUrl).toBe(
+      "https://www.linkedin.com/jobs/view/9001"
+    );
+    expect(detailRes.body.data.sourcePlatform).toBe("Greenhouse");
+  });
 });

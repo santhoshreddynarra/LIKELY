@@ -240,7 +240,10 @@ model Job {
   sourceId          String?
   externalId        String?
   canonicalUrl      String
-  applyUrl          String
+  applyUrl          String          @default("")
+  applicationUrl    String?
+  sourceUrl         String?
+  sourcePlatform    String?
   opportunityType   OpportunityType
   workMode          WorkMode
   status            JobStatus       @default(ACTIVE)

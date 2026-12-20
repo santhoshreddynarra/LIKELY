@@ -1,4 +1,5 @@
 import type { JobSummary } from "@likely/shared";
+import { resolveJobExternalApplicationUrl } from "@/lib/externalUrl";
 import {
   ArrowUpRight,
   Bookmark,
@@ -196,21 +197,38 @@ export function OpportunityCard({
             >
               Review & Apply
             </Button>
-          ) : (
-            <a
-              href={job.applyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button
-                size="sm"
-                variant="primary"
-                rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
+          ) : (() => {
+            const externalLink = resolveJobExternalApplicationUrl(job);
+            if (!externalLink.url) {
+              return (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled
+                  title="Application link unavailable"
+                >
+                  Application link unavailable
+                </Button>
+              );
+            }
+            return (
+              <a
+                href={externalLink.url}
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                Official Apply
-              </Button>
-            </a>
-          )}
+                <Button
+                  size="sm"
+                  variant="primary"
+                  rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
+                >
+                  {externalLink.kind === "source"
+                    ? "View Listing"
+                    : "Official Apply"}
+                </Button>
+              </a>
+            );
+          })()}
         </div>
       </CardFooter>
     </Card>

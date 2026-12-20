@@ -1,4 +1,9 @@
-import type { JobMatchSummary, JobSummary } from "@likely/shared";
+import {
+  detectSourcePlatform,
+  sanitizeExternalJobUrl,
+  type JobMatchSummary,
+  type JobSummary
+} from "@likely/shared";
 import type { Prisma } from "@prisma/client";
 
 export const jobInclude = {
@@ -12,6 +17,13 @@ export const jobInclude = {
       industry: true,
       headquarters: true,
       isVerified: true
+    }
+  },
+  source: {
+    select: {
+      name: true,
+      adapterType: true,
+      sourceType: true
     }
   },
   skills: {
@@ -29,11 +41,37 @@ export type JobWithRelations = Prisma.JobGetPayload<{
   include: typeof jobInclude;
 }>;
 
+export type SerializableJob = Prisma.JobGetPayload<{
+  include: {
+    company: typeof jobInclude.company;
+    skills: typeof jobInclude.skills;
+  };
+}> & {
+  source?: {
+    name: string;
+    adapterType: string;
+    sourceType: string;
+  } | null;
+};
+
 export function serializeJob(
-  job: JobWithRelations,
+  job: SerializableJob,
   savedJobIds?: Set<string>,
   match?: JobMatchSummary | null
 ): JobSummary {
+  const validApplicationUrl =
+    sanitizeExternalJobUrl(job.applicationUrl) ??
+    sanitizeExternalJobUrl(job.applyUrl);
+  const validSourceUrl =
+    sanitizeExternalJobUrl(job.sourceUrl) ??
+    sanitizeExternalJobUrl(job.canonicalUrl);
+  const resolvedApplyUrl = validApplicationUrl ?? validSourceUrl ?? "";
+  const sourcePlatform = detectSourcePlatform(
+    validApplicationUrl ?? validSourceUrl,
+    job.sourcePlatform,
+    job.source?.adapterType
+  );
+
   return {
     id: job.id,
     title: job.title,
@@ -56,7 +94,10 @@ export function serializeJob(
     eligibleGradYears: job.eligibleGradYears,
     description: job.description,
     eligibilityNotes: job.eligibilityNotes,
-    applyUrl: job.applyUrl,
+    applyUrl: resolvedApplyUrl,
+    applicationUrl: validApplicationUrl,
+    sourceUrl: validSourceUrl,
+    sourcePlatform,
     deadlineAt: job.deadlineAt ? job.deadlineAt.toISOString() : null,
     postedAt: job.postedAt ? job.postedAt.toISOString() : null,
     createdAt: job.createdAt.toISOString(),
