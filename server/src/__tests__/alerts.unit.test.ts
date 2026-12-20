@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { step1ValidateJobForAlerts } from "../modules/alerts/alerts.pipeline";
+import {
+  buildEmailAlertContent,
+  buildTelegramAlertContent
+} from "../modules/alerts/alerts.transports";
 import { doesJobMatchSavedSearch } from "../modules/alerts/savedSearchMatcher";
+import type { SerializableJob } from "../modules/jobs/jobs.serializer";
 import type { ComputedJobMatch } from "../modules/matching/matching.engine";
 
 function makeMatch(
@@ -112,5 +118,200 @@ describe("Phase 7 Saved Search & Graduation-Year Matcher Unit Tests", () => {
         makeMatch({ eligibilityStatus: "ELIGIBLE", overallScore: 82 })
       )
     ).toBe(false);
+  });
+});
+
+function makeAlertJob(overrides: Partial<SerializableJob> = {}): SerializableJob {
+  const now = new Date();
+  return {
+    id: "job-alert-1",
+    title: "Backend Intern",
+    slug: "backend-intern",
+    companyId: "comp-1",
+    sourceId: null,
+    externalId: null,
+    canonicalUrl: "https://boards.greenhouse.io/razorpay/jobs/123",
+    applyUrl: "https://boards.greenhouse.io/razorpay/jobs/123",
+    applicationUrl: "https://boards.greenhouse.io/razorpay/jobs/123",
+    sourceUrl: "https://www.linkedin.com/jobs/view/123",
+    sourcePlatform: "Greenhouse",
+    opportunityType: "INTERNSHIP",
+    workMode: "HYBRID",
+    status: "ACTIVE",
+    location: "Bengaluru, Karnataka",
+    isIndiaRemote: false,
+    stipendMin: 45000,
+    stipendMax: 55000,
+    ctcMinLpa: null,
+    ctcMaxLpa: null,
+    currency: "INR",
+    durationMonths: 6,
+    minCgpa: 7.0,
+    maxActiveBacklogs: 0,
+    eligibleBranches: ["CSE"],
+    eligibleDegrees: ["B.Tech"],
+    eligibleGradYears: [2027],
+    description: "Build backend services.",
+    eligibilityNotes: null,
+    contentHash: null,
+    lastSeenAt: null,
+    missingRunCount: 0,
+    needsReview: false,
+    reviewReason: null,
+    flaggedAt: null,
+    flaggedById: null,
+    closedAt: null,
+    deadlineAt: null,
+    postedAt: now,
+    createdAt: now,
+    updatedAt: now,
+    company: {
+      id: "comp-1",
+      name: "Razorpay",
+      slug: "razorpay",
+      websiteUrl: null,
+      logoUrl: null,
+      industry: "Fintech",
+      headquarters: "Bengaluru",
+      isVerified: true
+    },
+    skills: [],
+    ...overrides
+  };
+}
+
+describe("Alert URL validation & transport sanitization", () => {
+  it("validates external application URLs in step1ValidateJobForAlerts", () => {
+    expect(step1ValidateJobForAlerts(makeAlertJob()).valid).toBe(true);
+
+    // Falls back cleanly to verified sourceUrl when direct applicationUrl is missing
+    expect(
+      step1ValidateJobForAlerts(
+        makeAlertJob({
+          applyUrl: "",
+          applicationUrl: null,
+          sourceUrl: "https://www.linkedin.com/jobs/view/987654"
+        })
+      ).valid
+    ).toBe(true);
+
+    // Rejects missing URLs
+    const missing = step1ValidateJobForAlerts(
+      makeAlertJob({
+        applyUrl: "",
+        applicationUrl: null,
+        sourceUrl: null
+      })
+    );
+    expect(missing.valid).toBe(false);
+
+    // Rejects placeholder example.invalid and localhost URLs
+    const placeholder = step1ValidateJobForAlerts(
+      makeAlertJob({
+        applyUrl: "https://example.invalid/apply/test",
+        applicationUrl: "https://example.invalid/apply/test",
+        sourceUrl: null
+      })
+    );
+    expect(placeholder.valid).toBe(false);
+
+    const loopback = step1ValidateJobForAlerts(
+      makeAlertJob({
+        applyUrl: "http://localhost:4000/apply",
+        applicationUrl: null,
+        sourceUrl: null
+      })
+    );
+    expect(loopback.valid).toBe(false);
+  });
+
+  it("includes valid URLs in email and Telegram alerts and never outputs example.invalid", () => {
+    const baseNotification = {
+      id: "notif-1",
+      userId: "user-1",
+      jobId: "job-1",
+      savedSearchId: null,
+      type: "JOB_MATCH" as const,
+      title: "Backend Intern at Razorpay",
+      body: "Strong match for your profile.",
+      matchScore: 88,
+      eligibilityStatus: "ELIGIBLE" as const,
+      isRead: false,
+      readAt: null,
+      metadata: null,
+      deliveries: [],
+      createdAt: new Date().toISOString()
+    };
+
+    const validEmail = buildEmailAlertContent({
+      toEmail: "student@college.edu.in",
+      studentName: "Riya",
+      jobTitle: "Backend Intern",
+      companyName: "Razorpay",
+      location: "Bengaluru",
+      workMode: "HYBRID",
+      applyUrl: "https://boards.greenhouse.io/razorpay/jobs/123",
+      notification: baseNotification
+    });
+    expect(validEmail.safeApplyUrl).toBe(
+      "https://boards.greenhouse.io/razorpay/jobs/123"
+    );
+    expect(validEmail.html).toContain(
+      'href="https://boards.greenhouse.io/razorpay/jobs/123"'
+    );
+    expect(validEmail.text).toContain(
+      "Apply: https://boards.greenhouse.io/razorpay/jobs/123"
+    );
+
+    const validTelegram = buildTelegramAlertContent({
+      chatId: "123456",
+      studentName: "Riya",
+      jobTitle: "Backend Intern",
+      companyName: "Razorpay",
+      location: "Bengaluru",
+      workMode: "HYBRID",
+      applyUrl: "https://boards.greenhouse.io/razorpay/jobs/123",
+      notification: baseNotification
+    });
+    expect(validTelegram.safeApplyUrl).toBe(
+      "https://boards.greenhouse.io/razorpay/jobs/123"
+    );
+    expect(validTelegram.text).toContain(
+      '<a href="https://boards.greenhouse.io/razorpay/jobs/123">'
+    );
+
+    // Invalid placeholder & missing URLs must never emit example.invalid or <a href=...>
+    for (const badUrl of ["https://example.invalid/apply/foo", "", "javascript:alert(1)"]) {
+      const badEmail = buildEmailAlertContent({
+        toEmail: "student@college.edu.in",
+        studentName: "Riya",
+        jobTitle: "Backend Intern",
+        companyName: "Razorpay",
+        location: "Bengaluru",
+        workMode: "HYBRID",
+        applyUrl: badUrl,
+        notification: baseNotification
+      });
+      expect(badEmail.safeApplyUrl).toBeNull();
+      expect(badEmail.html).not.toContain("example.invalid");
+      expect(badEmail.html).not.toContain("<a href=");
+      expect(badEmail.html).toContain("Application link unavailable");
+      expect(badEmail.text).toContain("Application link unavailable");
+
+      const badTelegram = buildTelegramAlertContent({
+        chatId: "123456",
+        studentName: "Riya",
+        jobTitle: "Backend Intern",
+        companyName: "Razorpay",
+        location: "Bengaluru",
+        workMode: "HYBRID",
+        applyUrl: badUrl,
+        notification: baseNotification
+      });
+      expect(badTelegram.safeApplyUrl).toBeNull();
+      expect(badTelegram.text).not.toContain("example.invalid");
+      expect(badTelegram.text).not.toContain("<a href=");
+      expect(badTelegram.text).toContain("Application link unavailable");
+    }
   });
 });

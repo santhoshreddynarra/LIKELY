@@ -1,0 +1,144 @@
+const PLACEHOLDER_HOSTNAMES = new Set([
+  "example.invalid",
+  "example.com",
+  "example.org",
+  "example.net",
+  "localhost",
+  "127.0.0.1",
+  "0.0.0.0",
+  "::1",
+  "[::1]"
+]);
+
+function isDisallowedHost(hostname: string): boolean {
+  const lower = hostname.trim().toLowerCase();
+  if (!lower) return true;
+  if (PLACEHOLDER_HOSTNAMES.has(lower)) return true;
+  if (lower.endsWith(".invalid") || lower.endsWith(".local")) return true;
+  if (
+    lower.endsWith(".example.com") ||
+    lower.endsWith(".example.org") ||
+    lower.endsWith(".example.net")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isValidExternalJobUrl(
+  rawUrl: string | null | undefined
+): rawUrl is string {
+  if (typeof rawUrl !== "string") return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+    return !isDisallowedHost(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeExternalJobUrl(
+  rawUrl: string | null | undefined
+): string | null {
+  if (!isValidExternalJobUrl(rawUrl)) {
+    return null;
+  }
+  return rawUrl.trim();
+}
+
+export interface JobExternalUrlCandidate {
+  applicationUrl?: string | null;
+  applyUrl?: string | null;
+  sourceUrl?: string | null;
+}
+
+export interface ResolvedExternalJobLink {
+  url: string | null;
+  kind: "application" | "source" | "none";
+}
+
+export function resolveJobExternalApplicationUrl(
+  job: JobExternalUrlCandidate | null | undefined
+): ResolvedExternalJobLink {
+  if (!job) {
+    return { url: null, kind: "none" };
+  }
+
+  const directUrl =
+    sanitizeExternalJobUrl(job.applicationUrl) ??
+    sanitizeExternalJobUrl(job.applyUrl);
+  if (directUrl) {
+    return { url: directUrl, kind: "application" };
+  }
+
+  const listingUrl = sanitizeExternalJobUrl(job.sourceUrl);
+  if (listingUrl) {
+    return { url: listingUrl, kind: "source" };
+  }
+
+  return { url: null, kind: "none" };
+}
+
+export function detectSourcePlatform(
+  rawUrl: string | null | undefined,
+  explicitPlatform?: string | null,
+  adapterType?: string | null
+): string | null {
+  if (explicitPlatform && explicitPlatform.trim().length > 0) {
+    return explicitPlatform.trim();
+  }
+
+  const validUrl = sanitizeExternalJobUrl(rawUrl);
+  if (validUrl) {
+    try {
+      const host = new URL(validUrl).hostname.toLowerCase();
+      if (host === "linkedin.com" || host.endsWith(".linkedin.com")) {
+        return "LinkedIn";
+      }
+      if (host === "naukri.com" || host.endsWith(".naukri.com")) {
+        return "Naukri";
+      }
+      if (
+        host === "boards.greenhouse.io" ||
+        host === "job-boards.greenhouse.io" ||
+        host.endsWith(".greenhouse.io")
+      ) {
+        return "Greenhouse";
+      }
+      if (host === "jobs.lever.co" || host.endsWith(".lever.co")) {
+        return "Lever";
+      }
+      if (host === "jobs.ashbyhq.com" || host.endsWith(".ashbyhq.com")) {
+        return "Ashby";
+      }
+      if (host === "wellfound.com" || host.endsWith(".wellfound.com")) {
+        return "Wellfound";
+      }
+      if (host === "internshala.com" || host.endsWith(".internshala.com")) {
+        return "Internshala";
+      }
+      return "Company Website";
+    } catch {
+      return null;
+    }
+  }
+
+  switch ((adapterType ?? "").toLowerCase()) {
+    case "greenhouse":
+      return "Greenhouse";
+    case "lever":
+      return "Lever";
+    case "ashby":
+      return "Ashby";
+    case "generic_careers":
+      return "Company Website";
+    default:
+      return null;
+  }
+}

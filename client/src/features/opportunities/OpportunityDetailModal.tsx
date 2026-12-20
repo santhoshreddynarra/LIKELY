@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { JobSummary } from "@likely/shared";
-import { CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
+import { resolveJobExternalApplicationUrl } from "@/lib/externalUrl";
+import { AlertTriangle, CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -32,12 +33,24 @@ export function OpportunityDetailModal({
 
   const allChecked =
     checkedItems.eligibility && checkedItems.resume && checkedItems.details;
+  const externalLink = resolveJobExternalApplicationUrl(job);
+  const hasValidExternalLink = Boolean(externalLink.url);
 
   const toggleItem = (key: string) => {
     setCheckedItems((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handlePrepareApplication = () => {
+    if (!externalLink.url) {
+      notify({
+        title: "Application link unavailable",
+        description:
+          "This listing does not currently have a verified application or source URL.",
+        variant: "warning"
+      });
+      return;
+    }
+
     notify({
       title: "Assisted application review ready",
       description: `Review and submit ${job.title} directly on ${job.company.name}'s official portal.`,
@@ -45,7 +58,7 @@ export function OpportunityDetailModal({
     });
     if (typeof window !== "undefined" && typeof window.open === "function") {
       try {
-        window.open(job.applyUrl, "_blank", "noopener,noreferrer");
+        window.open(externalLink.url, "_blank", "noopener,noreferrer");
       } catch {
         // Ignore non-browser test environments
       }
@@ -66,11 +79,15 @@ export function OpportunityDetailModal({
           </Button>
           <Button
             variant="primary"
-            disabled={!allChecked}
+            disabled={!allChecked || !hasValidExternalLink}
             onClick={handlePrepareApplication}
             rightIcon={<ExternalLink className="h-3.5 w-3.5" />}
           >
-            Open Official Application
+            {hasValidExternalLink
+              ? externalLink.kind === "source"
+                ? "Open Original Listing"
+                : "Open Official Application"
+              : "Application link unavailable"}
           </Button>
         </>
       }
@@ -82,11 +99,36 @@ export function OpportunityDetailModal({
               ? "Internship"
               : "Full-time / Fresher"}
           </Badge>
+          {job.sourcePlatform ? (
+            <Badge variant="neutral">Source: {job.sourcePlatform}</Badge>
+          ) : null}
           <Badge variant="neutral">{formatCompensation(job)}</Badge>
           <Badge variant="neutral">
             Deadline: {formatDeadline(job.deadlineAt)}
           </Badge>
         </div>
+
+        {!hasValidExternalLink ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-warning-soft/70 p-3.5 text-xs text-ink"
+          >
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-semibold text-ink">
+                Application link unavailable
+              </p>
+              <p className="mt-0.5 text-ink-secondary">
+                No verified company application URL or original listing link is
+                attached to this record yet. Likely never fabricates external
+                links or uses placeholder URLs.
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         <div>
           <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">

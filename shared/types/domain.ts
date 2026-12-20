@@ -150,6 +150,9 @@ export interface JobSummary {
   description: string;
   eligibilityNotes: string | null;
   applyUrl: string;
+  applicationUrl?: string | null;
+  sourceUrl?: string | null;
+  sourcePlatform?: string | null;
   deadlineAt: string | null;
   postedAt: string | null;
   createdAt?: string;

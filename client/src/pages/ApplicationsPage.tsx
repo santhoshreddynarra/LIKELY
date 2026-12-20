@@ -4,6 +4,10 @@ import type {
   ApplicationStatus,
   ApplicationSummary
 } from "@likely/shared";
+import {
+  resolveJobExternalApplicationUrl,
+  sanitizeExternalJobUrl
+} from "@/lib/externalUrl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -246,17 +250,28 @@ export function ApplicationsPage() {
 
   const handleOpenPortal = () => {
     if (!activeApp) return;
+    const portalTarget =
+      sanitizeExternalJobUrl(
+        activeApp.autofill?.prefillUrl ?? activeApp.externalApplyUrl
+      ) ?? resolveJobExternalApplicationUrl(activeApp.job).url;
+
+    if (!portalTarget) {
+      notify({
+        title: "Application link unavailable",
+        description:
+          "No verified external application URL is available for this listing.",
+        variant: "warning"
+      });
+      return;
+    }
+
     updateAppMutation.mutate({
       id: activeApp.id,
       payload: { recordPortalOpen: true }
     });
     if (typeof window !== "undefined" && typeof window.open === "function") {
       try {
-        window.open(
-          activeApp.autofill?.prefillUrl ?? activeApp.externalApplyUrl,
-          "_blank",
-          "noopener,noreferrer"
-        );
+        window.open(portalTarget, "_blank", "noopener,noreferrer");
       } catch {
         // Non-browser test env
       }

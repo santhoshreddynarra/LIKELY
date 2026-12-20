@@ -53,7 +53,7 @@ function renderWorkspace() {
 }
 
 describe("WorkspacePage", () => {
-  it("loads live opportunities, opens assisted checklist modal, and triggers toast", async () => {
+  it("shows Application link unavailable when sample listing has no verified external URL and never opens example.invalid", async () => {
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     renderWorkspace();
 
@@ -69,9 +69,12 @@ describe("WorkspacePage", () => {
     expect(
       screen.getByText(/Assisted application checklist/i)
     ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Application link unavailable/i
+    );
 
     const confirmBtn = screen.getByRole("button", {
-      name: /Open Official Application/i
+      name: /Application link unavailable/i
     });
     expect(confirmBtn).toBeDisabled();
 
@@ -82,12 +85,78 @@ describe("WorkspacePage", () => {
       }
     }
 
-    expect(confirmBtn).not.toBeDisabled();
-    fireEvent.click(confirmBtn);
+    // Even after checklist checkboxes are checked, missing external URL keeps redirect blocked
+    expect(confirmBtn).toBeDisabled();
+    expect(openSpy).not.toHaveBeenCalled();
+    openSpy.mockRestore();
+  });
+
+  it("opens verified external applicationUrl (or sourceUrl fallback) in a new tab when Review & Apply completes", async () => {
+    const apiModule = await import("@/lib/api");
+    vi.mocked(apiModule.fetchJobs).mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          ...SAMPLE_PREVIEW_OPPORTUNITIES[0]!,
+          applicationUrl: "https://careers.razorpay.com/jobs/backend-intern",
+          sourceUrl: "https://www.linkedin.com/jobs/view/123456",
+          sourcePlatform: "Company Website",
+          applyUrl: "https://careers.razorpay.com/jobs/backend-intern"
+        },
+        {
+          ...SAMPLE_PREVIEW_OPPORTUNITIES[1]!,
+          applyUrl: "https://example.invalid/apply/should-be-ignored",
+          applicationUrl: null,
+          sourceUrl: "https://www.linkedin.com/jobs/view/987654",
+          sourcePlatform: "LinkedIn"
+        }
+      ],
+      meta: { page: 1, limit: 12, total: 2, totalPages: 1 }
+    });
+
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    renderWorkspace();
 
     expect(
-      await screen.findByText(/Assisted application review ready/i)
+      await screen.findByText(/Software Engineering Intern \(Backend & APIs\)/i)
     ).toBeInTheDocument();
+
+    const reviewButtons = screen.getAllByRole("button", {
+      name: /Review & Apply/i
+    });
+
+    // 1. Direct applicationUrl takes precedence over sourceUrl
+    fireEvent.click(reviewButtons[0]!);
+    for (const checkbox of screen.getAllByRole("checkbox")) {
+      if (!(checkbox as HTMLInputElement).checked) {
+        fireEvent.click(checkbox);
+      }
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: /Open Official Application/i })
+    );
+    expect(openSpy).toHaveBeenCalledWith(
+      "https://careers.razorpay.com/jobs/backend-intern",
+      "_blank",
+      "noopener,noreferrer"
+    );
+
+    // 2. Invalid placeholder applyUrl falls back cleanly to verified LinkedIn sourceUrl
+    fireEvent.click(reviewButtons[1]!);
+    for (const checkbox of screen.getAllByRole("checkbox")) {
+      if (!(checkbox as HTMLInputElement).checked) {
+        fireEvent.click(checkbox);
+      }
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: /Open Original Listing/i })
+    );
+    expect(openSpy).toHaveBeenCalledWith(
+      "https://www.linkedin.com/jobs/view/987654",
+      "_blank",
+      "noopener,noreferrer"
+    );
+
     openSpy.mockRestore();
   });
 

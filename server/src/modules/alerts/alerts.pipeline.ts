@@ -1,15 +1,21 @@
-import type {
-  NotificationChannel,
-  NotificationSummary,
-  SavedSearchFilters,
-  StructuredResumeData
+import {
+  resolveJobExternalApplicationUrl,
+  sanitizeExternalJobUrl,
+  type NotificationChannel,
+  type NotificationSummary,
+  type SavedSearchFilters,
+  type StructuredResumeData
 } from "@likely/shared";
 import type { Prisma } from "@prisma/client";
 import { UnrecoverableError } from "bullmq";
 import { getLogger } from "../../config/logger";
 import { getPrismaClient } from "../../config/prisma";
 import { getRedisClient } from "../../config/redis";
-import { jobInclude, type JobWithRelations } from "../jobs/jobs.serializer";
+import {
+  jobInclude,
+  type JobWithRelations,
+  type SerializableJob
+} from "../jobs/jobs.serializer";
 import {
   computeJobMatchHash,
   computeStudentMatchHash,
@@ -80,14 +86,15 @@ export interface AlertEvaluationReport {
 }
 
 export function step1ValidateJobForAlerts(
-  job: JobWithRelations,
+  job: SerializableJob,
   now: Date = new Date()
 ): { valid: true } | { valid: false; reason: string } {
   if (job.status !== "ACTIVE") {
     return { valid: false, reason: `Job status is ${job.status}` };
   }
-  if (!job.title?.trim() || !job.applyUrl?.trim()) {
-    return { valid: false, reason: "Missing title or official apply URL" };
+  const resolvedLink = resolveJobExternalApplicationUrl(job);
+  if (!job.title?.trim() || !resolvedLink.url) {
+    return { valid: false, reason: "Missing title or valid external application URL" };
   }
   if (job.deadlineAt && job.deadlineAt.getTime() <= now.getTime()) {
     return { valid: false, reason: "Application deadline has already passed" };
@@ -500,7 +507,7 @@ export async function runNewJobAlertPipeline(
             metadata: {
               jobSlug: job.slug,
               companyName: job.company.name,
-              applyUrl: job.applyUrl,
+              applyUrl: resolveJobExternalApplicationUrl(job).url ?? undefined,
               matchedSkills: match.matchedSkills,
               missingRequiredSkills: match.missingRequiredSkills,
               matchedSavedSearchName: matchedSavedSearch?.name,
@@ -629,7 +636,9 @@ export async function deliverNotificationChannelById(
   } | null) ?? {};
   const companyName = notif.job?.company.name ?? meta.companyName ?? "Company";
   const applyUrl =
-    notif.job?.applyUrl ?? meta.applyUrl ?? "https://example.invalid";
+    (notif.job ? resolveJobExternalApplicationUrl(notif.job).url : null) ??
+    sanitizeExternalJobUrl(meta.applyUrl) ??
+    "";
 
   try {
     if (delivery.channel === "IN_APP") {

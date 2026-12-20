@@ -25,7 +25,10 @@ export const SAMPLE_PREVIEW_OPPORTUNITIES: JobSummary[] = [
       "Work alongside platform engineers to build resilient TypeScript and PostgreSQL services for merchant payouts and reconciliation workflows.",
     eligibilityNotes:
       "Open to pre-final and final year students with 0 active backlogs and strong fundamentals in data structures, HTTP APIs, and relational databases.",
-    applyUrl: "https://example.invalid/apply/razorflow-swe-intern",
+    applyUrl: "",
+    applicationUrl: null,
+    sourceUrl: null,
+    sourcePlatform: null,
     deadlineAt: new Date(Date.now() + 18 * 24 * 60 * 60 * 1000).toISOString(),
     postedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
     company: {
@@ -69,7 +72,10 @@ export const SAMPLE_PREVIEW_OPPORTUNITIES: JobSummary[] = [
       "Join the core routing and order orchestration team. Focus on low-latency queue processing, Redis caching, and reliable API endpoints.",
     eligibilityNotes:
       "Open to 2025/2026 graduates across branches who demonstrate practical backend project experience.",
-    applyUrl: "https://example.invalid/apply/kitegrid-sde1",
+    applyUrl: "",
+    applicationUrl: null,
+    sourceUrl: null,
+    sourcePlatform: null,
     deadlineAt: new Date(Date.now() + 12 * 24 * 60 * 60 * 1000).toISOString(),
     postedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
     company: {
@@ -113,7 +119,10 @@ export const SAMPLE_PREVIEW_OPPORTUNITIES: JobSummary[] = [
       "Collaborate with product designers to craft accessible telemetry tables, keyboard-first workflows, and crisp React interfaces.",
     eligibilityNotes:
       "Portfolio or GitHub projects in React and TypeScript valued more than CGPA cutoffs. Open across all Indian colleges.",
-    applyUrl: "https://example.invalid/apply/vervestack-fe-intern",
+    applyUrl: "",
+    applicationUrl: null,
+    sourceUrl: null,
+    sourcePlatform: null,
     deadlineAt: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000).toISOString(),
     postedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
     company: {
@@ -156,7 +165,10 @@ export const SAMPLE_PREVIEW_OPPORTUNITIES: JobSummary[] = [
       "Build Python data normalization pipelines, SQL quality checks, and analytical reporting APIs for enterprise datasets.",
     eligibilityNotes:
       "Strong SQL and Python scripting skills required; prior internship or open-source data tooling experience is a plus.",
-    applyUrl: "https://example.invalid/apply/neev-data-eng",
+    applyUrl: "",
+    applicationUrl: null,
+    sourceUrl: null,
+    sourcePlatform: null,
     deadlineAt: new Date(Date.now() + 9 * 24 * 60 * 60 * 1000).toISOString(),
     postedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
     company: {

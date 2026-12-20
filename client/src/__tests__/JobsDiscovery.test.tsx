@@ -70,7 +70,10 @@ const knownFieldsJob: JobSummary = {
   eligibleGradYears: [2027],
   description: "Build APIs in Python and PostgreSQL.",
   eligibilityNotes: "Open to 2027 batch.",
-  applyUrl: "https://example.invalid/apply/backend",
+  applyUrl: "https://boards.greenhouse.io/razorflow/jobs/401",
+  applicationUrl: "https://boards.greenhouse.io/razorflow/jobs/401",
+  sourceUrl: "https://www.linkedin.com/jobs/view/401",
+  sourcePlatform: "Greenhouse",
   deadlineAt: null,
   postedAt: new Date().toISOString(),
   isSaved: false,
@@ -208,9 +211,13 @@ describe("Phase 4 Job Discovery & Job Detail Pages", () => {
     expect(
       screen.getByText(/Eligibility & Match Breakdown/i)
     ).toBeInTheDocument();
+    // unknownFieldsJob has placeholder example.invalid applyUrl, so link must be blocked
     expect(
-      screen.getByRole("link", { name: /Apply on Official Site/i })
-    ).toHaveAttribute("href", "https://example.invalid/apply/trainee");
+      screen.queryByRole("link", { name: /Apply on Official Site/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Application link unavailable/i })
+    ).toBeDisabled();
     expect(screen.getAllByText(/Not specified/i).length).toBeGreaterThanOrEqual(6);
 
     fireEvent.click(screen.getByRole("button", { name: /Save job/i }));

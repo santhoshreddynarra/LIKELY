@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { resolveJobExternalApplicationUrl } from "@/lib/externalUrl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -263,19 +264,38 @@ export function JobDetailPage() {
                       Assisted Review
                     </Button>
 
-                    <a
-                      href={job.applyUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <Button
-                        variant="primary"
-                        size="md"
-                        rightIcon={<ExternalLink className="h-4 w-4" />}
-                      >
-                        Apply on Official Site
-                      </Button>
-                    </a>
+                    {(() => {
+                      const externalLink = resolveJobExternalApplicationUrl(job);
+                      if (!externalLink.url) {
+                        return (
+                          <Button
+                            variant="outline"
+                            size="md"
+                            disabled
+                            title="Application link unavailable"
+                          >
+                            Application link unavailable
+                          </Button>
+                        );
+                      }
+                      return (
+                        <a
+                          href={externalLink.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Button
+                            variant="primary"
+                            size="md"
+                            rightIcon={<ExternalLink className="h-4 w-4" />}
+                          >
+                            {externalLink.kind === "source"
+                              ? "View Original Listing"
+                              : "Apply on Official Site"}
+                          </Button>
+                        </a>
+                      );
+                    })()}
                   </div>
                 </div>
               </CardHeader>
