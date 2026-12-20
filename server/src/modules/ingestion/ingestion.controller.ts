@@ -8,6 +8,7 @@ import type {
   WorkerHeartbeatBody
 } from "./ingestion.schema";
 import {
+  getLiveIngestionStats,
   listIngestionRuns,
   listIngestionSources,
   processIngestionBatch,
@@ -68,4 +69,12 @@ export async function workerStatusController(
 ): Promise<Response> {
   const status = await getWorkerMonitorStatus();
   return sendSuccess(res, status, 200);
+}
+
+export async function ingestionStatsController(
+  _req: Request,
+  res: Response
+): Promise<Response> {
+  const stats = await getLiveIngestionStats();
+  return sendSuccess(res, stats, 200);
 }

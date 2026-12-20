@@ -770,6 +770,37 @@ export interface AdminNotificationStats {
   deliveriesByChannel: Record<NotificationChannel, AdminNotificationChannelStat>;
 }
 
+export interface IngestionSourceCountBreakdown {
+  linkedin: number;
+  companyCareers: number;
+  wellfound: number;
+  greenhouse: number;
+  workday: number;
+}
+
+export interface IngestionSourceErrorSummary {
+  sourceId: string;
+  sourceSlug: string;
+  sourceName: string;
+  adapterType: string;
+  healthStatus: SourceHealthStatus;
+  consecutiveFailures: number;
+  lastErrorMessage: string | null;
+  lastFetchedAt: string | null;
+  lastSuccessAt: string | null;
+}
+
+export interface IngestionLiveStats {
+  openVerifiedJobs: number;
+  openInternships: number;
+  openFresherJobs: number;
+  countsBySource: IngestionSourceCountBreakdown;
+  jobsDiscoveredToday: number;
+  expiredOrClosedJobs: number;
+  lastSuccessfulSyncAt: string | null;
+  sourceErrors: IngestionSourceErrorSummary[];
+}
+
 export interface AdminOverviewStats {
   totalJobs: number;
   activeJobs: number;
@@ -785,6 +816,7 @@ export interface AdminOverviewStats {
   activeSourcesCount: number;
   disabledSourcesCount: number;
   failedRunsLast24h: number;
+  liveIngestionStats?: IngestionLiveStats;
   workerStatus: {
     redisStatus: string;
     redisLatencyMs?: number;

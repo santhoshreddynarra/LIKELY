@@ -127,6 +127,43 @@ class RespectfulHttpClient:
         *,
         rate_limit_ms: int = 1000,
         respect_robots_txt: bool = True,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        return self._request(
+            "GET",
+            url,
+            rate_limit_ms=rate_limit_ms,
+            respect_robots_txt=respect_robots_txt,
+            headers=headers,
+        )
+
+    def post(
+        self,
+        url: str,
+        *,
+        json_body: dict[str, object] | None = None,
+        rate_limit_ms: int = 1000,
+        respect_robots_txt: bool = True,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        return self._request(
+            "POST",
+            url,
+            json_body=json_body,
+            rate_limit_ms=rate_limit_ms,
+            respect_robots_txt=respect_robots_txt,
+            headers=headers,
+        )
+
+    def _request(
+        self,
+        method: str,
+        url: str,
+        *,
+        json_body: dict[str, object] | None = None,
+        rate_limit_ms: int = 1000,
+        respect_robots_txt: bool = True,
+        headers: dict[str, str] | None = None,
     ) -> httpx.Response:
         if respect_robots_txt and not self.robots_checker.is_allowed(self._client, url):
             raise SourceAccessError(f"Blocked by robots.txt policy for {url}")
@@ -142,7 +179,10 @@ class RespectfulHttpClient:
             with attempt:
                 self.rate_limiter.wait_if_needed(url, rate_limit_ms)
                 try:
-                    response = self._client.get(url)
+                    if method == "POST":
+                        response = self._client.post(url, json=json_body, headers=headers)
+                    else:
+                        response = self._client.get(url, headers=headers)
                 except (httpx.TimeoutException, httpx.NetworkError) as exc:
                     raise TransientFetchError(
                         f"Network/timeout error fetching {url}: {exc}"

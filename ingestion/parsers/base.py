@@ -87,6 +87,14 @@ CURATED_SKILLS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bpytorch\b", re.IGNORECASE), "PyTorch"),
     (re.compile(r"\btensorflow\b", re.IGNORECASE), "TensorFlow"),
     (re.compile(r"\bmachine learning\b", re.IGNORECASE), "Machine Learning"),
+    (re.compile(r"\bdata\s+science\b", re.IGNORECASE), "Data Science"),
+    (re.compile(r"\bdevops\b", re.IGNORECASE), "DevOps"),
+    (re.compile(r"\bterraform\b", re.IGNORECASE), "Terraform"),
+    (re.compile(r"\bci\s*/?\s*cd\b", re.IGNORECASE), "CI/CD"),
+    (re.compile(r"\bplaywright\b", re.IGNORECASE), "Playwright"),
+    (re.compile(r"\bselenium\b", re.IGNORECASE), "Selenium"),
+    (re.compile(r"\bcypress\b", re.IGNORECASE), "Cypress"),
+    (re.compile(r"\bsdet\b|\bqa\b|\bquality\s+assurance\b", re.IGNORECASE), "QA / SDET"),
     (re.compile(r"\brest\s*apis?\b", re.IGNORECASE), "REST APIs"),
 ]
 

@@ -9,7 +9,22 @@ from ingestion.sources.base import SourceAdapter, SourceConfig
 from ingestion.sources.generic_careers import GenericCareersAdapter
 from ingestion.sources.greenhouse import GreenhouseAdapter
 from ingestion.sources.lever import LeverAdapter
+from ingestion.sources.linkedin import LinkedInAdapter
+from ingestion.sources.wellfound import WellfoundAdapter
+from ingestion.sources.workday import WorkdayAdapter
 from ingestion.utils.http_client import HtmlRenderer, RespectfulHttpClient
+
+# Strict 5-source allowlist: LinkedIn, Company Career Pages, Wellfound, Greenhouse, Workday
+APPROVED_SOURCE_ADAPTERS: frozenset[str] = frozenset(
+    {
+        "greenhouse",
+        "workday",
+        "wellfound",
+        "linkedin",
+        "generic_careers",
+        "company_careers",
+    }
+)
 
 DEFAULT_REGISTRY_PATH = (
     Path(__file__).resolve().parent.parent / "config" / "sources.json"
@@ -51,10 +66,13 @@ def build_adapters(
     http_client: RespectfulHttpClient,
     renderer: HtmlRenderer | None = None,
 ) -> dict[str, SourceAdapter]:
-    """Instantiate modular source adapters keyed by adapter_type."""
+    """Instantiate modular source adapters keyed by approved adapter_type."""
+    company_careers = GenericCareersAdapter(http_client, renderer=renderer)
     return {
         "greenhouse": GreenhouseAdapter(http_client),
-        "lever": LeverAdapter(http_client),
-        "ashby": AshbyAdapter(http_client),
-        "generic_careers": GenericCareersAdapter(http_client, renderer=renderer),
+        "workday": WorkdayAdapter(http_client),
+        "wellfound": WellfoundAdapter(http_client),
+        "linkedin": LinkedInAdapter(http_client),
+        "generic_careers": company_careers,
+        "company_careers": company_careers,
     }

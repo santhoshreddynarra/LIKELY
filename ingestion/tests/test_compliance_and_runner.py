@@ -9,6 +9,8 @@ from ingestion.utils.http_client import RespectfulHttpClient, SourceAccessError
 
 
 def test_source_registry_loads_verified_indian_company_sources():
+    from ingestion.sources.registry import APPROVED_SOURCE_ADAPTERS
+
     sources = load_source_registry()
     slugs = {src.slug for src in sources}
     adapters = {src.adapter_type for src in sources}
@@ -16,12 +18,13 @@ def test_source_registry_loads_verified_indian_company_sources():
     assert {
         "razorpay-greenhouse",
         "groww-greenhouse",
-        "cred-lever",
-        "meesho-lever",
-        "commure-ashby",
         "zerodha-careers",
+        "nvidia-workday",
+        "wellfound-india",
+        "linkedin-india",
     }.issubset(slugs)
-    assert {"greenhouse", "lever", "ashby", "generic_careers"} == adapters
+    assert adapters.issubset(APPROVED_SOURCE_ADAPTERS)
+    assert {"greenhouse", "workday", "wellfound", "linkedin", "generic_careers"} == adapters
 
 
 def test_http_client_respects_robots_txt_and_refuses_access_bypass():

@@ -336,9 +336,25 @@ describe("Phase 7 Real-Time Opportunity Alerts, BullMQ, Preferences & Anti-Spam"
     expect(dupReport.notificationsCreated).toBe(0);
     expect(dupReport.skippedDuplicate).toBe(1);
 
-    // Also test Step 1 direct expired validation
-    const expiredRow = await prisma.job.findFirstOrThrow({
-      where: { slug: `${runKey}-expired-job` },
+    // Also test Step 1 direct expired validation (create expired DB row directly since ingestion skips already-expired jobs)
+    const expiredRow = await prisma.job.create({
+      data: {
+        title: "Expired TypeScript Intern",
+        slug: `${runKey}-expired-job`,
+        description: "Backend API intern.",
+        opportunityType: "INTERNSHIP",
+        workMode: "HYBRID",
+        location: "Bengaluru, Karnataka",
+        canonicalUrl: `https://careers.razorpay.com/jobs/${runKey}/expired`,
+        applyUrl: `https://careers.razorpay.com/apply/${runKey}/expired`,
+        applicationUrl: `https://careers.razorpay.com/apply/${runKey}/expired`,
+        sourceUrl: `https://careers.razorpay.com/jobs/${runKey}/expired`,
+        sourcePlatform: "Greenhouse",
+        status: "ACTIVE",
+        deadlineAt: new Date("2025-01-01T00:00:00.000Z"),
+        companyId: job1Row.companyId,
+        sourceId: job1Row.sourceId
+      },
       include: { company: { select: { id: true, name: true, slug: true, websiteUrl: true, logoUrl: true, industry: true, headquarters: true, isVerified: true } }, skills: { select: { id: true, name: true, normalizedName: true, isRequired: true } } }
     });
     expect(step1ValidateJobForAlerts(expiredRow).valid).toBe(false);

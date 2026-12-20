@@ -275,4 +275,122 @@ describe("Ingestion backend integration", () => {
     expect(runsRes.status).toBe(200);
     expect(runsRes.body.data.length).toBeGreaterThanOrEqual(7);
   });
+
+  it("enforces approved source allowlist, skips invalid/expired jobs, auto-expires past deadlines, and serves live stats", async () => {
+    const app = createApp();
+    const prisma = getPrismaClient();
+
+    // 1. Reject unapproved adapters such as lever or naukri
+    const unapprovedSync = await request(app)
+      .post("/api/v1/ingestion/sources/sync")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sources: [
+          {
+            name: "Unapproved Lever",
+            slug: `unapproved-lever-${Date.now()}`,
+            sourceType: "ATS_FEED",
+            adapterType: "lever",
+            baseUrl: "https://api.lever.co/v0/postings/example",
+            companyName: "Example Co",
+            companySlug: `example-co-${Date.now()}`
+          }
+        ]
+      });
+    expect(unapprovedSync.status).toBe(422);
+
+    // 2. Skip invalid placeholder URLs & expired deadlines, while auto-expiring existing ACTIVE past-deadline job
+    const pastDeadlineJob = await prisma.job.create({
+      data: {
+        title: "Past Deadline Intern",
+        slug: `past-deadline-intern-${Date.now()}`,
+        description: "Test past deadline expiration",
+        opportunityType: "INTERNSHIP",
+        workMode: "ONSITE",
+        location: "Bengaluru, India",
+        canonicalUrl: `https://boards.greenhouse.io/acme-india/jobs/past-${Date.now()}`,
+        applyUrl: `https://boards.greenhouse.io/acme-india/jobs/past-${Date.now()}`,
+        applicationUrl: `https://boards.greenhouse.io/acme-india/jobs/past-${Date.now()}`,
+        sourceUrl: `https://boards.greenhouse.io/acme-india/jobs/past-${Date.now()}`,
+        sourcePlatform: "Greenhouse",
+        status: "ACTIVE",
+        deadlineAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        company: {
+          connect: { slug: testCompanySlug }
+        },
+        source: {
+          connect: { slug: sourcePrimarySlug }
+        }
+      }
+    });
+
+    const ingestInvalidRes = await request(app)
+      .post("/api/v1/ingestion/ingest")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sourceSlug: sourcePrimarySlug,
+        status: "COMPLETED",
+        isFullSnapshot: false,
+        items: [
+          {
+            externalId: "invalid-placeholder-1",
+            slug: `bad-placeholder-job-${Date.now()}`,
+            title: "Bad Placeholder Job",
+            companyName: "Acme India Test",
+            companySlug: testCompanySlug,
+            applyUrl: "https://example.invalid/apply/bad",
+            canonicalUrl: "https://example.invalid/jobs/bad",
+            location: "Bengaluru, India",
+            description: "Should be skipped",
+            opportunityType: "INTERNSHIP",
+            workMode: "ONSITE",
+            isIndiaRemote: false,
+            eligibleDegrees: ["B.Tech"],
+            eligibleBranches: ["CSE"],
+            eligibleGradYears: [2026],
+            skills: ["Python"],
+            contentHash: "a".repeat(64)
+          },
+          {
+            externalId: "expired-item-1",
+            slug: `expired-item-job-${Date.now()}`,
+            title: "Already Expired Job",
+            companyName: "Acme India Test",
+            companySlug: testCompanySlug,
+            applyUrl: "https://boards.greenhouse.io/acme-india/jobs/expired-1",
+            canonicalUrl: "https://boards.greenhouse.io/acme-india/jobs/expired-1",
+            location: "Bengaluru, India",
+            description: "Should be skipped because deadline is past",
+            opportunityType: "INTERNSHIP",
+            workMode: "ONSITE",
+            isIndiaRemote: false,
+            eligibleDegrees: ["B.Tech"],
+            eligibleBranches: ["CSE"],
+            eligibleGradYears: [2026],
+            skills: ["Python"],
+            deadlineAt: new Date(Date.now() - 3600_000).toISOString(),
+            contentHash: "b".repeat(64)
+          }
+        ]
+      });
+
+    expect(ingestInvalidRes.status).toBe(200);
+    expect(ingestInvalidRes.body.data.fetchRun.itemsSkipped).toBe(2);
+    expect(ingestInvalidRes.body.data.fetchRun.itemsCreated).toBe(0);
+
+    const expiredRecord = await prisma.job.findUnique({
+      where: { id: pastDeadlineJob.id }
+    });
+    expect(expiredRecord?.status).toBe("EXPIRED");
+
+    // 3. Live stats endpoint returns DB-backed verified counts
+    const statsRes = await request(app)
+      .get("/api/v1/ingestion/stats")
+      .set("X-Ingestion-Token", TEST_TOKEN);
+    expect(statsRes.status).toBe(200);
+    expect(typeof statsRes.body.data.openVerifiedJobs).toBe("number");
+    expect(statsRes.body.data.openVerifiedJobs).toBeGreaterThanOrEqual(1);
+    expect(statsRes.body.data.expiredOrClosedJobs).toBeGreaterThanOrEqual(1);
+    expect(typeof statsRes.body.data.countsBySource.greenhouse).toBe("number");
+  });
 });

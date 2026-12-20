@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import hashlib
 import json
 import re
@@ -95,6 +96,8 @@ class NormalizedOpportunity:
     description: str
     apply_url: str
     canonical_url: str
+    source_url: str | None = None
+    source_platform: str | None = None
     posted_at: str | None = None
     deadline_at: str | None = None
     eligibility_notes: str | None = None
@@ -110,6 +113,9 @@ class NormalizedOpportunity:
             "companyWebsiteUrl": self.company_website_url,
             "canonicalUrl": self.canonical_url,
             "applyUrl": self.apply_url,
+            "applicationUrl": self.apply_url,
+            "sourceUrl": self.source_url or self.canonical_url,
+            "sourcePlatform": self.source_platform,
             "opportunityType": self.opportunity_type,
             "workMode": self.work_mode,
             "location": self.location,
@@ -212,10 +218,59 @@ def _compute_content_hash(item: NormalizedOpportunity) -> str:
     ).hexdigest()
 
 
+def _is_valid_external_url(raw_url: str | None) -> bool:
+    if not raw_url or not isinstance(raw_url, str):
+        return False
+    try:
+        parsed = urlparse(raw_url.strip())
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https"):
+        return False
+    host = (parsed.hostname or "").lower()
+    if not host or host in {
+        "example.invalid",
+        "example.com",
+        "example.org",
+        "example.net",
+        "localhost",
+        "127.0.0.1",
+    }:
+        return False
+    if host.endswith((".invalid", ".local", ".example.com", ".example.org", ".example.net")):
+        return False
+    return True
+
+
+def _is_expired_iso(deadline_iso: str | None) -> bool:
+    if not deadline_iso:
+        return False
+    try:
+        normalized = deadline_iso.strip().replace("Z", "+00:00")
+        dt = datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt <= datetime.now(timezone.utc)
+    except ValueError:
+        return False
+
+
 def normalize_opportunity(raw: RawOpportunity) -> NormalizedOpportunity | None:
     """Normalize a raw opportunity into Likely's canonical Job schema (or None if filtered out)."""
+    if not raw.is_accepting_applications:
+        return None
+
     clean_title = strip_html_tags(raw.title)
     clean_company = strip_html_tags(raw.company_name)
+    if not clean_title or not clean_company:
+        return None
+
+    if not _is_valid_external_url(raw.canonical_url) or not _is_valid_external_url(raw.apply_url):
+        return None
+
+    if _is_expired_iso(raw.deadline_at_iso):
+        return None
+
     clean_description = strip_html_tags(raw.description)
     eligibility_source = f"{raw.eligibility_text or ''} {clean_description}".strip()
 
@@ -277,6 +332,8 @@ def normalize_opportunity(raw: RawOpportunity) -> NormalizedOpportunity | None:
         description=clean_description,
         apply_url=raw.apply_url.strip(),
         canonical_url=canonical_url,
+        source_url=normalize_canonical_url(raw.source_url) if _is_valid_external_url(raw.source_url) else canonical_url,
+        source_platform=raw.source_platform,
         posted_at=raw.posted_at_iso,
         deadline_at=raw.deadline_at_iso,
         eligibility_notes=raw.eligibility_text,

@@ -1,22 +1,27 @@
 import crypto from "node:crypto";
 import {
   detectSourcePlatform,
+  resolveJobExternalApplicationUrl,
   sanitizeExternalJobUrl,
   type FetchRunSummary,
   type IngestionBatchResult,
+  type IngestionLiveStats,
   type JobSourceSummary
 } from "@likely/shared";
 import type { JobSource, Prisma } from "@prisma/client";
 import { getPrismaClient } from "../../config/prisma";
-import { NotFoundError } from "../../utils/appError";
+import { AppError, NotFoundError } from "../../utils/appError";
 import { enqueueIngestedJobsForAlerts } from "../alerts/alerts.queue";
 import { recalculateMatchesForJobs } from "../matching/matching.service";
-import type {
-  IngestBatchBody,
-  ListRunsQuery,
-  NormalizedJobInput,
-  SyncSourcesBody
+import {
+  APPROVED_EXTERNAL_ADAPTERS,
+  type IngestBatchBody,
+  type ListRunsQuery,
+  type NormalizedJobInput,
+  type SyncSourcesBody
 } from "./ingestion.schema";
+
+const APPROVED_ADAPTER_SET = new Set<string>(APPROVED_EXTERNAL_ADAPTERS);
 
 const TRACKING_QUERY_PARAMS = new Set([
   "utm_source",
@@ -293,6 +298,16 @@ export async function processIngestionBatch(
     );
   }
 
+  if (
+    !APPROVED_ADAPTER_SET.has(source.adapterType) &&
+    source.sourceType !== "MANUAL"
+  ) {
+    throw new AppError(
+      `Source '${source.slug}' uses unapproved adapter '${source.adapterType}'. Only LinkedIn, Company Career Pages, Wellfound, Greenhouse, and Workday are permitted.`,
+      { statusCode: 400, code: "UNAPPROVED_SOURCE" }
+    );
+  }
+
   if (input.status === "FAILED") {
     const nextFailures = source.consecutiveFailures + 1;
     const nextHealth = nextFailures >= 3 ? "FAILING" : "DEGRADED";
@@ -423,6 +438,20 @@ export async function processIngestionBatch(
       const validSrcUrl =
         sanitizeExternalJobUrl(rawItem.sourceUrl) ??
         sanitizeExternalJobUrl(normalizedUrl);
+      const isAlreadyExpired = rawItem.deadlineAt
+        ? new Date(rawItem.deadlineAt).getTime() <= now.getTime()
+        : false;
+
+      if (
+        !rawItem.companyName.trim() ||
+        !validAppUrl ||
+        !validSrcUrl ||
+        isAlreadyExpired
+      ) {
+        itemsSkipped += 1;
+        continue;
+      }
+
       const resolvedPlatform = detectSourcePlatform(
         validAppUrl ?? validSrcUrl,
         rawItem.sourcePlatform,
@@ -626,6 +655,35 @@ export async function processIngestionBatch(
       }
     }
 
+    // Mark expired ACTIVE jobs whose deadline has passed
+    const expiredActiveJobs = await tx.job.findMany({
+      where: {
+        status: "ACTIVE",
+        deadlineAt: { lte: now }
+      },
+      select: { id: true, title: true }
+    });
+
+    for (const expJob of expiredActiveJobs) {
+      await tx.job.update({
+        where: { id: expJob.id },
+        data: { status: "EXPIRED", closedAt: now }
+      });
+      await tx.jobHistory.create({
+        data: {
+          jobId: expJob.id,
+          action: "EXPIRED",
+          changedFields: ["status"],
+          previousSnapshot: {
+            status: "ACTIVE",
+            title: expJob.title
+          } as Prisma.InputJsonValue,
+          reason: "Application deadline passed"
+        }
+      });
+      changedJobIds.push(expJob.id);
+    }
+
     const updatedSource = await tx.jobSource.update({
       where: { id: source.id },
       data: {
@@ -666,4 +724,152 @@ export async function processIngestionBatch(
   await enqueueIngestedJobsForAlerts(newlyCreatedJobIds);
 
   return result;
+}
+
+export async function getLiveIngestionStats(): Promise<IngestionLiveStats> {
+  const prisma = getPrismaClient();
+  const now = new Date();
+  const startOfTodayUtc = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  );
+
+  const [
+    activeCandidates,
+    jobsDiscoveredToday,
+    expiredOrClosedJobs,
+    lastSuccessfulRun,
+    sources
+  ] = await Promise.all([
+    prisma.job.findMany({
+      where: {
+        status: "ACTIVE",
+        needsReview: false,
+        OR: [{ deadlineAt: null }, { deadlineAt: { gt: now } }]
+      },
+      select: {
+        id: true,
+        opportunityType: true,
+        applyUrl: true,
+        applicationUrl: true,
+        sourceUrl: true,
+        canonicalUrl: true,
+        sourcePlatform: true,
+        company: { select: { name: true } },
+        source: { select: { adapterType: true } }
+      }
+    }),
+    prisma.job.count({
+      where: {
+        status: "ACTIVE",
+        needsReview: false,
+        createdAt: { gte: startOfTodayUtc }
+      }
+    }),
+    prisma.job.count({
+      where: {
+        status: { in: ["POSSIBLY_CLOSED", "EXPIRED"] }
+      }
+    }),
+    prisma.fetchRun.findFirst({
+      where: { status: "COMPLETED" },
+      orderBy: { finishedAt: "desc" },
+      select: { finishedAt: true, startedAt: true }
+    }),
+    prisma.jobSource.findMany({
+      orderBy: [{ consecutiveFailures: "desc" }, { name: "asc" }]
+    })
+  ]);
+
+  let openVerifiedJobs = 0;
+  let openInternships = 0;
+  let openFresherJobs = 0;
+  const countsBySource = {
+    linkedin: 0,
+    companyCareers: 0,
+    wellfound: 0,
+    greenhouse: 0,
+    workday: 0
+  };
+
+  for (const job of activeCandidates) {
+    if (!job.company.name.trim()) continue;
+    const resolved = resolveJobExternalApplicationUrl({
+      applicationUrl: job.applicationUrl,
+      applyUrl: job.applyUrl,
+      sourceUrl: job.sourceUrl ?? job.canonicalUrl
+    });
+    if (!resolved.url) continue;
+
+    openVerifiedJobs += 1;
+    if (job.opportunityType === "INTERNSHIP") {
+      openInternships += 1;
+    } else {
+      openFresherJobs += 1;
+    }
+
+    const adapter = (job.source?.adapterType ?? "").toLowerCase();
+    const platform = (job.sourcePlatform ?? "").toLowerCase();
+
+    if (adapter === "linkedin" || platform.includes("linkedin")) {
+      countsBySource.linkedin += 1;
+    } else if (adapter === "wellfound" || platform.includes("wellfound")) {
+      countsBySource.wellfound += 1;
+    } else if (adapter === "greenhouse" || platform.includes("greenhouse")) {
+      countsBySource.greenhouse += 1;
+    } else if (adapter === "workday" || platform.includes("workday")) {
+      countsBySource.workday += 1;
+    } else if (
+      adapter === "generic_careers" ||
+      adapter === "company_careers" ||
+      platform.includes("company website")
+    ) {
+      countsBySource.companyCareers += 1;
+    }
+  }
+
+  const latestSourceSuccess = sources
+    .map((s) => s.lastSuccessAt)
+    .filter((d): d is Date => d instanceof Date)
+    .sort((a, b) => b.getTime() - a.getTime())[0];
+
+  const lastRunSuccess =
+    lastSuccessfulRun?.finishedAt ?? lastSuccessfulRun?.startedAt ?? null;
+
+  const lastSuccessfulSyncAt =
+    latestSourceSuccess && lastRunSuccess
+      ? new Date(
+          Math.max(latestSourceSuccess.getTime(), lastRunSuccess.getTime())
+        ).toISOString()
+      : (latestSourceSuccess ?? lastRunSuccess)?.toISOString() ?? null;
+
+  const sourceErrors = sources
+    .filter(
+      (s) =>
+        Boolean(s.lastErrorMessage) ||
+        s.consecutiveFailures > 0 ||
+        s.healthStatus === "DEGRADED" ||
+        s.healthStatus === "FAILING"
+    )
+    .map((s) => ({
+      sourceId: s.id,
+      sourceSlug: s.slug,
+      sourceName: s.name,
+      adapterType: s.adapterType,
+      healthStatus: s.healthStatus,
+      consecutiveFailures: s.consecutiveFailures,
+      lastErrorMessage: s.lastErrorMessage,
+      lastFetchedAt: s.lastFetchedAt ? s.lastFetchedAt.toISOString() : null,
+      lastSuccessAt: s.lastSuccessAt ? s.lastSuccessAt.toISOString() : null
+    }));
+
+  return {
+    openVerifiedJobs,
+    openInternships,
+    openFresherJobs,
+    countsBySource,
+    jobsDiscoveredToday,
+    expiredOrClosedJobs,
+    lastSuccessfulSyncAt,
+    sourceErrors
+  };
 }
