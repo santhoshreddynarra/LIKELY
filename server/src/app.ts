@@ -2,7 +2,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
-import { getEnv } from "./config/env";
+import { getEnv, isCorsOriginAllowed } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { globalApiRateLimiter } from "./middleware/rateLimit";
 import { requestContextMiddleware } from "./middleware/requestContext";
@@ -44,10 +44,7 @@ export function createApp(options?: CreateAppOptions): Express {
           callback(null, true);
           return;
         }
-        const isDevLoopback =
-          env.NODE_ENV !== "production" &&
-          /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-        if (env.corsOriginsList.includes(origin) || isDevLoopback) {
+        if (isCorsOriginAllowed(origin, env.corsOriginsList, env.NODE_ENV)) {
           callback(null, true);
           return;
         }

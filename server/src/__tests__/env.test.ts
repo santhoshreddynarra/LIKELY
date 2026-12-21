@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "../config/env";
+import { isCorsOriginAllowed, parseEnv } from "../config/env";
 
 const TEST_JWT_SECRET = "test-only-jwt-signing-key-minimum-32-chars";
 
@@ -60,5 +60,27 @@ describe("parseEnv", () => {
       JWT_SECRET: TEST_JWT_SECRET
     });
     expect(testEnv.rateLimitEnabled).toBe(false);
+  });
+
+  it("matches exact and wildcard Vercel preview origins safely without allowing bare wildcard", () => {
+    const allowed = [
+      "https://likely-cyan.vercel.app",
+      "https://likely-*-santhoshreddynarra45-3425s-projects.vercel.app",
+      "*"
+    ];
+
+    expect(
+      isCorsOriginAllowed("https://likely-cyan.vercel.app", allowed, "production")
+    ).toBe(true);
+    expect(
+      isCorsOriginAllowed(
+        "https://likely-izzqst6zi-santhoshreddynarra45-3425s-projects.vercel.app",
+        allowed,
+        "production"
+      )
+    ).toBe(true);
+    expect(
+      isCorsOriginAllowed("https://evil.example.com", allowed, "production")
+    ).toBe(false);
   });
 });

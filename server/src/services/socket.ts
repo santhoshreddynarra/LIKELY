@@ -1,7 +1,7 @@
 import type { Server as HttpServer } from "node:http";
 import type { NotificationSummary } from "@likely/shared";
 import { Server as SocketIOServer, type Socket } from "socket.io";
-import { getEnv } from "../config/env";
+import { getEnv, isCorsOriginAllowed } from "../config/env";
 import { getLogger } from "../config/logger";
 import { verifySessionToken } from "./authToken";
 
@@ -42,7 +42,7 @@ export function initializeSocketServer(httpServer: HttpServer): SocketIOServer {
   const socketOrigins = Array.from(
     new Set([
       ...env.SOCKET_CORS_ORIGIN.split(",")
-        .map((origin) => origin.trim())
+        .map((origin) => origin.trim().replace(/\/+$/, ""))
         .filter(Boolean),
       ...env.corsOriginsList
     ])
@@ -50,7 +50,13 @@ export function initializeSocketServer(httpServer: HttpServer): SocketIOServer {
 
   ioInstance = new SocketIOServer(httpServer, {
     cors: {
-      origin: socketOrigins,
+      origin: (origin, callback) => {
+        if (!origin || isCorsOriginAllowed(origin, socketOrigins, env.NODE_ENV)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error(`Origin "${origin}" is not allowed by Socket CORS policy`));
+      },
       methods: ["GET", "POST"],
       credentials: true
     }
