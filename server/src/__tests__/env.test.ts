@@ -91,6 +91,8 @@ describe("parseEnv", () => {
       DATABASE_URL: "postgresql://likely:pass@localhost:5432/likely_prod",
       JWT_SECRET: TEST_JWT_SECRET
     });
+    expect(prodEnv.cookieSameSite).toBe("none");
+    expect(prodEnv.cookieSecure).toBe(true);
     expect(
       isCorsOriginAllowed(
         "https://likely-cyan.vercel.app",

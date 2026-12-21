@@ -100,7 +100,9 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
         )
       : configuredOrigins;
 
-  const cookieSameSite = parsed.data.COOKIE_SAME_SITE ?? "lax";
+  const cookieSameSite =
+    parsed.data.COOKIE_SAME_SITE ??
+    (parsed.data.NODE_ENV === "production" ? "none" : "lax");
   const cookieSecure =
     cookieSameSite === "none"
       ? true

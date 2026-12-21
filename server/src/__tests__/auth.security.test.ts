@@ -1,7 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { resetEnvCacheForTests } from "../config/env";
 import { loginBodySchema, registerBodySchema } from "../modules/auth/auth.schema";
 import { updateProfileBodySchema } from "../modules/profile/profile.schema";
-import { signSessionToken, verifySessionToken } from "../services/authToken";
+import {
+  getBaseCookieOptions,
+  signSessionToken,
+  verifySessionToken
+} from "../services/authToken";
 import { hashPassword, verifyPassword } from "../services/password";
 
 beforeAll(() => {
@@ -31,6 +36,39 @@ describe("Auth security & Zod schemas", () => {
 
     expect(claims).toEqual({ sub: "user_123", role: "STUDENT" });
     expect(() => verifySessionToken(`${token}tampered`)).toThrow();
+  });
+
+  it("uses HttpOnly, Secure, SameSite=None session cookies by default in production", () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevSameSite = process.env.COOKIE_SAME_SITE;
+    const prevSecure = process.env.COOKIE_SECURE;
+
+    process.env.NODE_ENV = "production";
+    delete process.env.COOKIE_SAME_SITE;
+    delete process.env.COOKIE_SECURE;
+    resetEnvCacheForTests();
+
+    try {
+      expect(getBaseCookieOptions()).toEqual({
+        httpOnly: true,
+        sameSite: "none",
+        secure: true,
+        path: "/"
+      });
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+      if (prevSameSite === undefined) {
+        delete process.env.COOKIE_SAME_SITE;
+      } else {
+        process.env.COOKIE_SAME_SITE = prevSameSite;
+      }
+      if (prevSecure === undefined) {
+        delete process.env.COOKIE_SECURE;
+      } else {
+        process.env.COOKIE_SECURE = prevSecure;
+      }
+      resetEnvCacheForTests();
+    }
   });
 
   it("validates register and login schemas", () => {
