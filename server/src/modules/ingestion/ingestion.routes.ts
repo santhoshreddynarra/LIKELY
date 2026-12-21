@@ -3,6 +3,7 @@ import { requireIngestionToken } from "../../middleware/ingestionAuth";
 import { validateRequest } from "../../middleware/validate";
 import {
   ingestBatchController,
+  ingestionStatsController,
   listRunsController,
   listSourcesController,
   syncSourcesController,
@@ -49,6 +50,8 @@ export function createIngestionRouter(): Router {
   );
 
   router.get("/worker-status", workerStatusController);
+
+  router.get("/stats", ingestionStatsController);
 
   return router;
 }

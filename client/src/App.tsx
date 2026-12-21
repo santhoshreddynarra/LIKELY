@@ -41,9 +41,30 @@ export function App() {
             <BrowserRouter>
               <Routes>
               <Route path="/" element={<LandingPage />} />
-              <Route path="/jobs" element={<JobsPage />} />
-              <Route path="/jobs/:identifier" element={<JobDetailPage />} />
-              <Route path="/workspace" element={<WorkspacePage />} />
+              <Route
+                path="/jobs"
+                element={
+                  <ProtectedRoute>
+                    <JobsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/jobs/:identifier"
+                element={
+                  <ProtectedRoute>
+                    <JobDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/workspace"
+                element={
+                  <ProtectedRoute>
+                    <WorkspacePage />
+                  </ProtectedRoute>
+                }
+              />
 
               <Route
                 path="/register"

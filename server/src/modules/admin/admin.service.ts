@@ -21,6 +21,7 @@ import { getOrCreateQueue, QUEUE_NAMES } from "../../services/queue";
 import { AppError, NotFoundError } from "../../utils/appError";
 import { isNotificationWorkerRunning } from "../alerts/alerts.queue";
 import { defaultCheckRedis } from "../health/health.service";
+import { getLiveIngestionStats } from "../ingestion/ingestion.service";
 import { recalculateMatchesForJobs } from "../matching/matching.service";
 import { redactSensitiveJson } from "./admin.sanitizer";
 import type {
@@ -322,6 +323,7 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
   };
 
   const queues = await readQueueStatusesSafely(redisHealth.status);
+  const liveIngestionStats = await getLiveIngestionStats();
 
   return {
     totalJobs,
@@ -338,6 +340,7 @@ export async function getAdminOverviewStats(): Promise<AdminOverviewStats> {
     activeSourcesCount,
     disabledSourcesCount,
     failedRunsLast24h,
+    liveIngestionStats,
     workerStatus: {
       redisStatus: redisHealth.status,
       redisLatencyMs: redisHealth.latencyMs,

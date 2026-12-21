@@ -70,6 +70,15 @@ export type AppEnv = Omit<
   rateLimitEnabled: boolean;
 };
 
+export const KNOWN_VERCEL_PRODUCTION_ORIGINS = [
+  "https://likely-cyan.vercel.app",
+  "https://client-taupe-seven-57.vercel.app",
+  "https://client-santhoshreddynarra45-3425s-projects.vercel.app",
+  "https://client-git-main-santhoshreddynarra45-3425s-projects.vercel.app",
+  "https://likely-*-santhoshreddynarra45-3425s-projects.vercel.app",
+  "https://client-*-santhoshreddynarra45-3425s-projects.vercel.app"
+] as const;
+
 export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
   const parsed = envSchema.safeParse(rawEnv);
 
@@ -80,9 +89,16 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     throw new Error(`Invalid environment configuration: ${details}`);
   }
 
-  const corsOriginsList = parsed.data.CORS_ORIGINS.split(",")
-    .map((origin) => origin.trim())
+  const configuredOrigins = parsed.data.CORS_ORIGINS.split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
+
+  const corsOriginsList =
+    parsed.data.NODE_ENV === "production"
+      ? Array.from(
+          new Set([...configuredOrigins, ...KNOWN_VERCEL_PRODUCTION_ORIGINS])
+        )
+      : configuredOrigins;
 
   const cookieSameSite = parsed.data.COOKIE_SAME_SITE ?? "lax";
   const cookieSecure =
@@ -138,6 +154,44 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
 }
 
 let cachedEnv: AppEnv | null = null;
+
+export function isCorsOriginAllowed(
+  origin: string,
+  allowedPatterns: string[],
+  nodeEnv: AppEnv["NODE_ENV"]
+): boolean {
+  const normalizedOrigin = origin.trim().replace(/\/+$/, "");
+  if (!normalizedOrigin) return false;
+
+  if (
+    nodeEnv !== "production" &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin)
+  ) {
+    return true;
+  }
+
+  for (const rawPattern of allowedPatterns) {
+    const pattern = rawPattern.trim().replace(/\/+$/, "");
+    if (!pattern || pattern === "*") continue;
+
+    if (!pattern.includes("*")) {
+      if (normalizedOrigin.toLowerCase() === pattern.toLowerCase()) {
+        return true;
+      }
+      continue;
+    }
+
+    // Allow wildcard subdomain/label matching (e.g. https://likely-*-team.vercel.app)
+    const escaped = pattern
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, "[a-z0-9-]+");
+    if (new RegExp(`^${escaped}$`, "i").test(normalizedOrigin)) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 export function getEnv(): AppEnv {
   if (!cachedEnv) {

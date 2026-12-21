@@ -113,6 +113,34 @@ const mockOverview: AdminOverviewStats = {
       EMAIL: { sent: 18, failed: 1, pending: 1, skipped: 8 },
       TELEGRAM: { sent: 0, failed: 2, pending: 0, skipped: 5 }
     }
+  },
+  liveIngestionStats: {
+    openVerifiedJobs: 84,
+    openInternships: 36,
+    openFresherJobs: 48,
+    countsBySource: {
+      linkedin: 10,
+      companyCareers: 20,
+      wellfound: 4,
+      greenhouse: 40,
+      workday: 10
+    },
+    jobsDiscoveredToday: 12,
+    expiredOrClosedJobs: 7,
+    lastSuccessfulSyncAt: "2026-12-18T09:00:00.000Z",
+    sourceErrors: [
+      {
+        sourceId: "src-1",
+        sourceName: "Razorpay Careers (Greenhouse)",
+        sourceSlug: "razorpay-greenhouse",
+        adapterType: "greenhouse",
+        healthStatus: "DEGRADED",
+        consecutiveFailures: 1,
+        lastErrorMessage: "Upstream 429 rate limit",
+        lastFetchedAt: "2026-12-18T10:30:00.000Z",
+        lastSuccessAt: "2026-12-18T09:00:00.000Z"
+      }
+    ]
   }
 };
 
@@ -338,6 +366,12 @@ describe("Phase 9 AdminDashboardPage & ProtectedRoute RBAC", () => {
     expect(screen.getByText("likely-job-ingestion")).toBeInTheDocument();
     expect(screen.getByText("Redis: up")).toBeInTheDocument();
     expect(screen.getByText("Sent: 18")).toBeInTheDocument();
+
+    // Live ingestion statistics panel renders DB-backed metrics & breakdown
+    expect(screen.getByText("Live Ingestion Statistics")).toBeInTheDocument();
+    expect(screen.getByText("84")).toBeInTheDocument();
+    expect(screen.getByText("36")).toBeInTheDocument();
+    expect(screen.getByText("48")).toBeInTheDocument();
 
     // Sanitized source row + Enable/Disable + Retry buttons
     expect(

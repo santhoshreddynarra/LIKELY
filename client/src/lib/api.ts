@@ -49,7 +49,40 @@ import type {
 } from "@likely/shared";
 import axios, { AxiosError } from "axios";
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || "/api";
+export function resolveApiBaseUrl(
+  rawUrl: string | undefined,
+  isDev = false
+): string {
+  const trimmed = rawUrl?.trim();
+  const isDevLocalTarget =
+    isDev &&
+    (!trimmed ||
+      /^https?:\/\/(localhost|127\.0\.0\.1):4000(\/api)?\/?$/i.test(trimmed));
+
+  if (isDevLocalTarget) {
+    return "/api";
+  }
+  if (!trimmed) {
+    return "/api";
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const cleanedPath = parsed.pathname.replace(/\/+$/, "");
+    if (!cleanedPath) {
+      parsed.pathname = "/api";
+    } else {
+      parsed.pathname = cleanedPath;
+    }
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return trimmed.replace(/\/+$/, "") || "/api";
+  }
+}
+
+const configuredBaseUrl =
+  import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL;
+const baseURL = resolveApiBaseUrl(configuredBaseUrl, import.meta.env.DEV);
 
 export const apiClient = axios.create({
   baseURL,
@@ -69,6 +102,19 @@ export function extractApiErrorMessage(
     if (data?.error?.message) {
       return data.error.message;
     }
+    if (err.response) {
+      const statusText = err.response.statusText?.trim();
+      return statusText
+        ? `Server error (${err.response.status}): ${statusText}.`
+        : `Server error (${err.response.status}). Please try again.`;
+    }
+    if (
+      err.code === "ECONNABORTED" ||
+      err.message.toLowerCase().includes("timeout")
+    ) {
+      return "Request timed out while contacting the Likely API server. The server may be starting up—please try again.";
+    }
+    return `Unable to reach the Likely API server (${baseURL}). Check your internet connection or server CORS/availability.`;
   }
   if (err instanceof Error && err.message) {
     return err.message;

@@ -1,10 +1,19 @@
 import { z } from "zod";
 
+export const APPROVED_EXTERNAL_ADAPTERS = [
+  "greenhouse",
+  "workday",
+  "wellfound",
+  "linkedin",
+  "generic_careers",
+  "company_careers"
+] as const;
+
 export const sourceDefinitionSchema = z.object({
   name: z.string().trim().min(1).max(160),
   slug: z.string().trim().min(1).max(100),
   sourceType: z.enum(["COMPANY_CAREERS", "JOB_BOARD", "ATS_FEED", "MANUAL"]),
-  adapterType: z.string().trim().min(1).max(60),
+  adapterType: z.enum(APPROVED_EXTERNAL_ADAPTERS),
   baseUrl: z.string().trim().url().max(400),
   isActive: z.boolean().default(true),
   rateLimitMs: z.coerce.number().int().min(0).max(60000).default(1000),

@@ -187,16 +187,39 @@ describe("Phase 4 Job Discovery & Saved Jobs Integration", () => {
     }
   });
 
+  const createAuthedAgent = async (suffix: string) => {
+    const agent = request.agent(app);
+    await agent.post("/api/v1/auth/register").send({
+      fullName: `Discovery Student ${suffix}`,
+      email: `${runKey}-${suffix}@likely-test.invalid`,
+      password: "Password123"
+    });
+    return agent;
+  };
+
+  it("rejects unauthenticated requests to /api/v1/jobs and /api/v1/jobs/:identifier with 401", async () => {
+    const listRes = await request(app).get(`/api/v1/jobs?sourceSlug=${sourceSlug}`);
+    expect(listRes.status).toBe(401);
+    expect(listRes.body.error.code).toBe("AUTH_REQUIRED");
+
+    const detailRes = await request(app).get(
+      `/api/v1/jobs/${runKey}-campus-analyst`
+    );
+    expect(detailRes.status).toBe(401);
+    expect(detailRes.body.error.code).toBe("AUTH_REQUIRED");
+  });
+
   it("filters jobs by search, type, workMode, gradYear, degree, branch, location, skills, stipend, and recency", async () => {
+    const agent = await createAuthedAgent("filters");
     const base = `/api/v1/jobs?sourceSlug=${sourceSlug}`;
 
     // Search by company name
-    const byCompany = await request(app).get(`${base}&search=BetaCloud`);
+    const byCompany = await agent.get(`${base}&search=BetaCloud`);
     expect(byCompany.status).toBe(200);
     expect(byCompany.body.data).toHaveLength(2);
 
     // Filter by degree + branch + gradYear + workMode
-    const complexFilter = await request(app).get(
+    const complexFilter = await agent.get(
       `${base}&opportunityType=INTERNSHIP&workMode=HYBRID&gradYear=2027&degree=B.Tech&branch=CSE`
     );
     expect(complexFilter.status).toBe(200);
@@ -204,7 +227,7 @@ describe("Phase 4 Job Discovery & Saved Jobs Integration", () => {
     expect(complexFilter.body.data[0].slug).toBe(`${runKey}-backend-python-intern`);
 
     // Filter by branch=ECE matches both explicit ECE and ALL
-    const branchAll = await request(app).get(`${base}&branch=ECE`);
+    const branchAll = await agent.get(`${base}&branch=ECE`);
     expect(branchAll.body.data.map((j: { slug: string }) => j.slug)).toEqual(
       expect.arrayContaining([
         `${runKey}-frontend-react-intern`,
@@ -213,23 +236,23 @@ describe("Phase 4 Job Discovery & Saved Jobs Integration", () => {
     );
 
     // Filter by required skills
-    const skillFilter = await request(app).get(
+    const skillFilter = await agent.get(
       `${base}&skills=Python,PostgreSQL`
     );
     expect(skillFilter.body.data).toHaveLength(1);
     expect(skillFilter.body.data[0].title).toBe("Backend Python Intern");
 
     // Filter by minStipendInr
-    const highStipend = await request(app).get(`${base}&minStipendInr=40000`);
+    const highStipend = await agent.get(`${base}&minStipendInr=40000`);
     expect(highStipend.body.data).toHaveLength(1);
     expect(highStipend.body.data[0].stipendMin).toBe(45000);
 
     // Filter by hasCompensation=true excludes job4 (unknown compensation)
-    const withComp = await request(app).get(`${base}&hasCompensation=true`);
+    const withComp = await agent.get(`${base}&hasCompensation=true`);
     expect(withComp.body.data).toHaveLength(3);
 
     // Filter by postedWithinDays=7 excludes job3 (20 days ago)
-    const recent7 = await request(app).get(`${base}&postedWithinDays=7`);
+    const recent7 = await agent.get(`${base}&postedWithinDays=7`);
     expect(
       recent7.body.data.some(
         (j: { slug: string }) => j.slug === `${runKey}-grad-sde-fresher`
@@ -237,7 +260,7 @@ describe("Phase 4 Job Discovery & Saved Jobs Integration", () => {
     ).toBe(false);
 
     // Pagination
-    const page1 = await request(app).get(`${base}&limit=2&page=1&sort=recent`);
+    const page1 = await agent.get(`${base}&limit=2&page=1&sort=recent`);
     expect(page1.body.data).toHaveLength(2);
     expect(page1.body.meta).toEqual({
       page: 1,
@@ -247,21 +270,22 @@ describe("Phase 4 Job Discovery & Saved Jobs Integration", () => {
     });
     expect(page1.body.data[0].slug).toBe(`${runKey}-backend-python-intern`);
 
-    const page2 = await request(app).get(`${base}&limit=2&page=2&sort=recent`);
+    const page2 = await agent.get(`${base}&limit=2&page=2&sort=recent`);
     expect(page2.body.data).toHaveLength(2);
   });
 
   it("sorts by relevance when searching and hydrates job detail route", async () => {
+    const agent = await createAuthedAgent("relevance");
     const base = `/api/v1/jobs?sourceSlug=${sourceSlug}`;
 
     // "Python" appears in title of job1 (+40) vs only description of job3 (+10)
-    const relRes = await request(app).get(
+    const relRes = await agent.get(
       `${base}&search=Python&sort=relevance`
     );
     expect(relRes.status).toBe(200);
     expect(relRes.body.data[0].slug).toBe(`${runKey}-backend-python-intern`);
 
-    const detailRes = await request(app).get(
+    const detailRes = await agent.get(
       `/api/v1/jobs/${runKey}-campus-analyst`
     );
     expect(detailRes.status).toBe(200);
@@ -337,8 +361,9 @@ describe("Phase 4 Job Discovery & Saved Jobs Integration", () => {
   });
 
   it("sanitizes example.invalid links and exposes applicationUrl, sourceUrl, and sourcePlatform", async () => {
+    const agent = await createAuthedAgent("sanitizer");
     const prisma = getPrismaClient();
-    const listRes = await request(app).get(`/api/v1/jobs?sourceSlug=${sourceSlug}`);
+    const listRes = await agent.get(`/api/v1/jobs?sourceSlug=${sourceSlug}`);
     expect(listRes.status).toBe(200);
     // Legacy example.invalid URLs stored on test jobs must be stripped by serializer
     for (const item of listRes.body.data as Array<{
@@ -363,7 +388,7 @@ describe("Phase 4 Job Discovery & Saved Jobs Integration", () => {
       "https://boards.greenhouse.io/alphafin/jobs/9001"
     );
 
-    const detailRes = await request(app).get(`/api/v1/jobs/${createdJobIds[0]}`);
+    const detailRes = await agent.get(`/api/v1/jobs/${createdJobIds[0]}`);
     expect(detailRes.status).toBe(200);
     expect(detailRes.body.data.applyUrl).toBe(
       "https://boards.greenhouse.io/alphafin/jobs/9001"

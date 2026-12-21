@@ -3,16 +3,23 @@ from .base import RawOpportunity, SourceAdapter, SourceConfig
 from .generic_careers import GenericCareersAdapter
 from .greenhouse import GreenhouseAdapter
 from .lever import LeverAdapter
-from .registry import build_adapters, load_source_registry
+from .linkedin import LinkedInAdapter
+from .registry import APPROVED_SOURCE_ADAPTERS, build_adapters, load_source_registry
+from .wellfound import WellfoundAdapter
+from .workday import WorkdayAdapter
 
 __all__ = [
+    "APPROVED_SOURCE_ADAPTERS",
     "AshbyAdapter",
     "GenericCareersAdapter",
     "GreenhouseAdapter",
     "LeverAdapter",
+    "LinkedInAdapter",
     "RawOpportunity",
     "SourceAdapter",
     "SourceConfig",
+    "WellfoundAdapter",
+    "WorkdayAdapter",
     "build_adapters",
     "load_source_registry",
 ]

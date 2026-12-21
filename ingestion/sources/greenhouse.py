@@ -59,6 +59,8 @@ class GreenhouseAdapter:
                     company_website_url=source.company_website_url,
                     apply_url=absolute_url,
                     canonical_url=absolute_url,
+                    source_url=absolute_url,
+                    source_platform="Greenhouse",
                     location=location,
                     description=description or title,
                     employment_type=str(employment_type) if employment_type else None,

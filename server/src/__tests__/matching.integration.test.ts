@@ -96,8 +96,8 @@ beforeAll(async () => {
       companyId: company.id,
       sourceId: source.id,
       externalId: `${runKey}-ext-1`,
-      canonicalUrl: `https://example.invalid/${runKey}/1`,
-      applyUrl: `https://example.invalid/apply/${runKey}/1`,
+      canonicalUrl: `https://boards.greenhouse.io/matchpay/${runKey}/1`,
+      applyUrl: `https://boards.greenhouse.io/matchpay/apply/${runKey}/1`,
       opportunityType: "INTERNSHIP",
       workMode: "HYBRID",
       status: "ACTIVE",
@@ -128,8 +128,8 @@ beforeAll(async () => {
       companyId: company.id,
       sourceId: source.id,
       externalId: `${runKey}-ext-2`,
-      canonicalUrl: `https://example.invalid/${runKey}/2`,
-      applyUrl: `https://example.invalid/apply/${runKey}/2`,
+      canonicalUrl: `https://boards.greenhouse.io/matchpay/${runKey}/2`,
+      applyUrl: `https://boards.greenhouse.io/matchpay/apply/${runKey}/2`,
       opportunityType: "FRESHER_JOB",
       workMode: "ONSITE",
       status: "ACTIVE",
@@ -157,8 +157,8 @@ beforeAll(async () => {
       companyId: company.id,
       sourceId: source.id,
       externalId: `${runKey}-ext-3`,
-      canonicalUrl: `https://example.invalid/${runKey}/3`,
-      applyUrl: `https://example.invalid/apply/${runKey}/3`,
+      canonicalUrl: `https://boards.greenhouse.io/matchpay/${runKey}/3`,
+      applyUrl: `https://boards.greenhouse.io/matchpay/apply/${runKey}/3`,
       opportunityType: "INTERNSHIP",
       workMode: "REMOTE",
       status: "ACTIVE",
@@ -193,13 +193,12 @@ describe("Phase 6 Intelligent Matching API & Cache Integration", () => {
     }
   });
 
-  it("requires authentication on /matches endpoints and omits match for guest /jobs requests", async () => {
+  it("requires authentication on /matches and /jobs endpoints", async () => {
     const unauthRec = await request(app).get("/api/v1/matches/recommended");
     expect(unauthRec.status).toBe(401);
 
     const guestJobs = await request(app).get(`/api/v1/jobs?sourceSlug=${sourceSlug}`);
-    expect(guestJobs.status).toBe(200);
-    expect(guestJobs.body.data[0].match).toBeUndefined();
+    expect(guestJobs.status).toBe(401);
   });
 
   it("caches matches in PostgreSQL and recalculates when profile, resume, or job changes", async () => {
@@ -328,8 +327,8 @@ describe("Phase 6 Intelligent Matching API & Cache Integration", () => {
             title: "Backend Node.js Intern",
             companyName: "MatchPay India",
             companySlug,
-            canonicalUrl: `https://example.invalid/${runKey}/1`,
-            applyUrl: `https://example.invalid/apply/${runKey}/1`,
+            canonicalUrl: `https://boards.greenhouse.io/matchpay/${runKey}/1`,
+            applyUrl: `https://boards.greenhouse.io/matchpay/apply/${runKey}/1`,
             opportunityType: "INTERNSHIP",
             workMode: "HYBRID",
             location: "Bengaluru, Karnataka",

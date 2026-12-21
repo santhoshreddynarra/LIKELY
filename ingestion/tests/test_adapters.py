@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import httpx
+import pytest
 
 from ingestion.normalizers import normalize_opportunity
 from ingestion.sources import (
@@ -9,9 +10,12 @@ from ingestion.sources import (
     GenericCareersAdapter,
     GreenhouseAdapter,
     LeverAdapter,
+    LinkedInAdapter,
     SourceConfig,
+    WellfoundAdapter,
+    WorkdayAdapter,
 )
-from ingestion.utils.http_client import RespectfulHttpClient
+from ingestion.utils.http_client import RespectfulHttpClient, SourceAccessError
 
 
 def _mock_transport(routes: dict[str, tuple[int, object]]) -> httpx.MockTransport:
@@ -278,3 +282,272 @@ def test_generic_careers_adapter_supports_json_ld_selectors_and_playwright_rende
     assert norm.canonical_url == "https://js-careers.example.in/apply/ase-2026"
     assert set(norm.eligible_degrees) >= {"MCA", "B.Tech"}
     assert set(norm.skills) >= {"Docker", "SQL"}
+
+
+def test_workday_adapter_paginates_all_pages_and_fetches_details():
+    def workday_handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/robots.txt"):
+            return httpx.Response(200, text="User-agent: *\nAllow: /\n")
+        if url == "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/Careers/jobs":
+            payload = json.loads(request.content.decode("utf-8"))
+            offset = payload.get("offset", 0)
+            if offset == 0:
+                return httpx.Response(
+                    200,
+                    json={
+                        "total": 2,
+                        "jobPostings": [
+                            {
+                                "title": "Software Engineering Intern",
+                                "externalPath": "/job/Bengaluru/SWE-Intern_R1",
+                                "locationsText": "Bengaluru, India",
+                                "postedOn": "Posted Today",
+                            }
+                        ],
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "total": 2,
+                    "jobPostings": [
+                        {
+                            "title": "Cloud DevOps Engineer (Fresher)",
+                            "externalPath": "/job/Hyderabad/DevOps_R2",
+                            "locationsText": "Hyderabad, India",
+                            "postedOn": "Posted 2 Days Ago",
+                        }
+                    ],
+                },
+            )
+        if url.endswith("/job/Bengaluru/SWE-Intern_R1"):
+            return httpx.Response(
+                200,
+                json={
+                    "jobPostingInfo": {
+                        "id": "R1",
+                        "title": "Software Engineering Intern",
+                        "externalUrl": "https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Bengaluru/SWE-Intern_R1",
+                        "jobDescription": "<p>Python and TypeScript internship for 2026 B.Tech.</p>",
+                        "location": "Bengaluru, India",
+                    }
+                },
+            )
+        if url.endswith("/job/Hyderabad/DevOps_R2"):
+            return httpx.Response(
+                200,
+                json={
+                    "jobPostingInfo": {
+                        "id": "R2",
+                        "title": "Cloud DevOps Engineer (Fresher)",
+                        "externalUrl": "https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Hyderabad/DevOps_R2",
+                        "jobDescription": "<p>Docker, Kubernetes, and Terraform.</p>",
+                        "location": "Hyderabad, India",
+                    }
+                },
+            )
+        return httpx.Response(404, json={"error": "Not found"})
+
+    source = SourceConfig(
+        name="Acme Workday",
+        slug="acme-workday",
+        source_type="ATS_FEED",
+        adapter_type="workday",
+        base_url="https://acme.wd5.myworkdayjobs.com/Careers",
+        company_name="Acme India",
+        company_slug="acme-india",
+        rate_limit_ms=0,
+        config={"tenant": "acme", "site": "Careers", "page_size": 1, "india_only": True},
+    )
+
+    with RespectfulHttpClient(transport=httpx.MockTransport(workday_handler)) as client:
+        items = WorkdayAdapter(client).fetch_listings(source)
+
+    assert len(items) == 2
+    assert items[0].external_id == "/job/Bengaluru/SWE-Intern_R1"
+    assert items[0].source_platform == "Workday"
+    assert items[1].external_id == "/job/Hyderabad/DevOps_R2"
+    assert "Terraform" in items[1].description
+
+
+def test_wellfound_adapter_paginates_and_fails_closed_on_cloudflare():
+    next_data_p1 = json.dumps(
+        {
+            "props": {
+                "pageProps": {
+                    "listings": [
+                        {
+                            "id": "wf-1",
+                            "title": "Frontend Developer Intern",
+                            "slug": "frontend-developer-intern",
+                            "locationNames": ["Bengaluru, India"],
+                            "company": {"name": "StartupOne"},
+                            "description": "React and TypeScript internship.",
+                        }
+                    ]
+                }
+            }
+        }
+    )
+    next_data_p2 = json.dumps(
+        {
+            "props": {
+                "pageProps": {
+                    "listings": [
+                        {
+                            "id": "wf-2",
+                            "title": "Backend Engineer (Fresher)",
+                            "slug": "backend-engineer-fresher",
+                            "locationNames": ["Remote, India"],
+                            "company": {"name": "StartupTwo"},
+                            "description": "Node.js and PostgreSQL.",
+                        }
+                    ]
+                }
+            }
+        }
+    )
+
+    routes = {
+        "https://wellfound.com/role/l/software-engineer/india": (
+            200,
+            f'<html><script id="__NEXT_DATA__" type="application/json">{next_data_p1}</script>'
+            '<a rel="next" href="/role/l/software-engineer/india?page=2">Next</a></html>',
+        ),
+        "https://wellfound.com/role/l/software-engineer/india?page=2": (
+            200,
+            f'<html><script id="__NEXT_DATA__" type="application/json">{next_data_p2}</script></html>',
+        ),
+    }
+
+    source = SourceConfig(
+        name="Wellfound India",
+        slug="wellfound-india",
+        source_type="JOB_BOARD",
+        adapter_type="wellfound",
+        base_url="https://wellfound.com/role/l/software-engineer/india",
+        company_name="Wellfound",
+        company_slug="wellfound",
+        rate_limit_ms=0,
+        config={"india_only": True},
+    )
+
+    with RespectfulHttpClient(transport=_mock_transport(routes)) as client:
+        items = WellfoundAdapter(client).fetch_listings(source)
+
+    assert len(items) == 2
+    assert items[0].source_platform == "Wellfound"
+    assert items[1].company_name == "StartupTwo"
+
+    blocked_routes = {
+        "https://wellfound.com/role/l/software-engineer/india": (
+            200,
+            "<html><script src='/cdn-cgi/challenge-platform/h/b/orchestrate'></script></html>",
+        )
+    }
+    with RespectfulHttpClient(transport=_mock_transport(blocked_routes)) as client:
+        with pytest.raises(SourceAccessError):
+            WellfoundAdapter(client).fetch_listings(source)
+
+
+def test_linkedin_adapter_paginates_and_fails_closed_on_authwall():
+    routes = {
+        "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?start=0": (
+            200,
+            """
+            <li>
+              <div class="base-card" data-entity-urn="urn:li:jobPosting:1001">
+                <a class="base-card__full-link" href="https://www.linkedin.com/jobs/view/1001/">View</a>
+                <h3 class="base-search-card__title">AI/ML Intern</h3>
+                <h4 class="base-search-card__subtitle">DataCorp India</h4>
+                <span class="job-search-card__location">Bengaluru, India</span>
+              </div>
+            </li>
+            """,
+        ),
+        "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?start=1": (
+            200,
+            "",
+        ),
+    }
+
+    source = SourceConfig(
+        name="LinkedIn India",
+        slug="linkedin-india",
+        source_type="JOB_BOARD",
+        adapter_type="linkedin",
+        base_url="https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search",
+        company_name="LinkedIn",
+        company_slug="linkedin",
+        rate_limit_ms=0,
+        respect_robots_txt=False,
+        config={"keywords": "software", "location": "India", "page_size": 1},
+    )
+
+    with RespectfulHttpClient(transport=_mock_transport(routes)) as client:
+        items = LinkedInAdapter(client).fetch_listings(source)
+
+    assert len(items) == 1
+    assert items[0].external_id == "1001"
+    assert items[0].source_platform == "LinkedIn"
+
+    authwall_routes = {
+        "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?start=0": (
+            200,
+            "<html><form action='/uas/login'>Sign in to view</form></html>",
+        )
+    }
+    with RespectfulHttpClient(transport=_mock_transport(authwall_routes)) as client:
+        with pytest.raises(SourceAccessError):
+            LinkedInAdapter(client).fetch_listings(source)
+
+
+def test_generic_careers_adapter_follows_rel_next_pagination():
+    routes = {
+        "https://careers.acme.in/jobs": (
+            200,
+            """
+            <div class="job-card">
+              <h3 class="job-title">QA Engineer Intern</h3>
+              <span class="location">Pune, India</span>
+              <a href="/jobs/qa-1">Apply</a>
+            </div>
+            <a rel="next" href="/jobs?page=2">Next</a>
+            """,
+        ),
+        "https://careers.acme.in/jobs?page=2": (
+            200,
+            """
+            <div class="job-card">
+              <h3 class="job-title">Full Stack Engineer (Fresher)</h3>
+              <span class="location">Bengaluru, India</span>
+              <a href="/jobs/fs-2">Apply</a>
+            </div>
+            """,
+        ),
+    }
+
+    source = SourceConfig(
+        name="Acme Careers",
+        slug="acme-careers",
+        source_type="COMPANY_CAREERS",
+        adapter_type="generic_careers",
+        base_url="https://careers.acme.in/jobs",
+        company_name="Acme India",
+        company_slug="acme-india",
+        rate_limit_ms=0,
+        config={
+            "item_selector": ".job-card",
+            "title_selector": ".job-title",
+            "location_selector": ".location",
+            "url_selector": "a[href]",
+        },
+    )
+
+    with RespectfulHttpClient(transport=_mock_transport(routes)) as client:
+        items = GenericCareersAdapter(client).fetch_listings(source)
+
+    assert len(items) == 2
+    assert items[0].source_platform == "Company Website"
+    assert items[1].canonical_url == "https://careers.acme.in/jobs/fs-2"

@@ -30,7 +30,7 @@ export function ProtectedRoute({
       <Navigate
         to="/login"
         replace
-        state={{ from: location.pathname }}
+        state={{ from: `${location.pathname}${location.search}` }}
       />
     );
   }
@@ -78,7 +78,7 @@ export function PublicOnlyRoute({ children }: { children: ReactNode }) {
   if (isAuthenticated && user) {
     return (
       <Navigate
-        to={user.onboardingCompleted ? "/dashboard" : "/onboarding"}
+        to={user.onboardingCompleted ? "/jobs" : "/onboarding"}
         replace
       />
     );

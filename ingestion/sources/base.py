@@ -55,10 +55,13 @@ class RawOpportunity:
     description: str
     company_slug: str | None = None
     company_website_url: str | None = None
+    source_url: str | None = None
+    source_platform: str | None = None
     employment_type: str | None = None
     workplace_type: str | None = None
     is_remote: bool | None = None
     early_career_only: bool = True
+    is_accepting_applications: bool = True
     compensation_text: str | None = None
     eligibility_text: str | None = None
     raw_skills: list[str] = field(default_factory=list)

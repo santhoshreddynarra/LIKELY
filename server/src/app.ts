@@ -2,7 +2,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
-import { getEnv } from "./config/env";
+import { getEnv, isCorsOriginAllowed } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { globalApiRateLimiter } from "./middleware/rateLimit";
 import { requestContextMiddleware } from "./middleware/requestContext";
@@ -44,7 +44,7 @@ export function createApp(options?: CreateAppOptions): Express {
           callback(null, true);
           return;
         }
-        if (env.corsOriginsList.includes(origin)) {
+        if (isCorsOriginAllowed(origin, env.corsOriginsList, env.NODE_ENV)) {
           callback(null, true);
           return;
         }

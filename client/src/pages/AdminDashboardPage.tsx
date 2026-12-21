@@ -408,6 +408,143 @@ export function AdminDashboardPage() {
               </Card>
             </section>
 
+            {/* Live Ingestion Statistics (Database-Backed Breakdown Across 5 Approved Sources) */}
+            {overview.liveIngestionStats ? (
+              <Card aria-label="Live ingestion statistics">
+                <CardHeader className="pb-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <CardTitle className="text-base">
+                        Live Ingestion Statistics
+                      </CardTitle>
+                      <CardDescription>
+                        Distinct verified open opportunities across approved
+                        sources (LinkedIn, Company Careers, Wellfound,
+                        Greenhouse, Workday).
+                      </CardDescription>
+                    </div>
+                    <Badge variant="accent">
+                      Last Sync:{" "}
+                      {formatDateTime(
+                        overview.liveIngestionStats.lastSuccessfulSyncAt
+                      )}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-5">
+                    <div className="rounded-xl border border-border bg-surface-muted/60 p-3">
+                      <p className="text-xs text-ink-muted">
+                        Open Verified Jobs
+                      </p>
+                      <p className="mt-1 font-display text-xl font-bold text-ink">
+                        {overview.liveIngestionStats.openVerifiedJobs}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-surface-muted/60 p-3">
+                      <p className="text-xs text-ink-muted">Open Internships</p>
+                      <p className="mt-1 font-display text-xl font-bold text-ink">
+                        {overview.liveIngestionStats.openInternships}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-surface-muted/60 p-3">
+                      <p className="text-xs text-ink-muted">
+                        Open Fresher Roles
+                      </p>
+                      <p className="mt-1 font-display text-xl font-bold text-ink">
+                        {overview.liveIngestionStats.openFresherJobs}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-surface-muted/60 p-3">
+                      <p className="text-xs text-ink-muted">
+                        Discovered Today
+                      </p>
+                      <p className="mt-1 font-display text-xl font-bold text-ink">
+                        {overview.liveIngestionStats.jobsDiscoveredToday}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-surface-muted/60 p-3">
+                      <p className="text-xs text-ink-muted">Expired / Closed</p>
+                      <p className="mt-1 font-display text-xl font-bold text-ink">
+                        {overview.liveIngestionStats.expiredOrClosedJobs}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-5">
+                    {(
+                      [
+                        {
+                          label: "LinkedIn",
+                          value:
+                            overview.liveIngestionStats.countsBySource.linkedin
+                        },
+                        {
+                          label: "Company Careers",
+                          value:
+                            overview.liveIngestionStats.countsBySource
+                              .companyCareers
+                        },
+                        {
+                          label: "Wellfound",
+                          value:
+                            overview.liveIngestionStats.countsBySource.wellfound
+                        },
+                        {
+                          label: "Greenhouse",
+                          value:
+                            overview.liveIngestionStats.countsBySource
+                              .greenhouse
+                        },
+                        {
+                          label: "Workday",
+                          value:
+                            overview.liveIngestionStats.countsBySource.workday
+                        }
+                      ] as const
+                    ).map((item) => (
+                      <div
+                        key={item.label}
+                        className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-ink-secondary">
+                          {item.label}
+                        </span>
+                        <span className="font-mono font-semibold text-ink">
+                          {item.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {overview.liveIngestionStats.sourceErrors.length > 0 ? (
+                    <div className="space-y-2 rounded-xl border border-red-200 bg-danger-soft/50 p-3">
+                      <p className="text-xs font-semibold text-danger">
+                        Source-Specific Ingestion Errors (
+                        {overview.liveIngestionStats.sourceErrors.length})
+                      </p>
+                      <div className="space-y-1.5">
+                        {overview.liveIngestionStats.sourceErrors.map((err) => (
+                          <div
+                            key={err.sourceId}
+                            className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink"
+                          >
+                            <span className="font-medium">
+                              {err.sourceName} ({err.adapterType})
+                            </span>
+                            <span className="text-danger">
+                              {err.lastErrorMessage ??
+                                `${err.consecutiveFailures} consecutive failures`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ) : null}
+
             {/* Worker Status & Notification Delivery Stats */}
             <section className="grid gap-4 lg:grid-cols-2">
               <Card>

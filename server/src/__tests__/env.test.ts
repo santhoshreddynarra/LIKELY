@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "../config/env";
+import { isCorsOriginAllowed, parseEnv } from "../config/env";
 
 const TEST_JWT_SECRET = "test-only-jwt-signing-key-minimum-32-chars";
 
@@ -7,7 +7,7 @@ describe("parseEnv", () => {
   it("parses valid environment variables and applies defaults", () => {
     const parsed = parseEnv({
       DATABASE_URL: "postgresql://likely:pass@localhost:5432/likely_dev",
-      CORS_ORIGINS: "http://localhost:5173, https://app.likely.in",
+      CORS_ORIGINS: "http://localhost:5173/, https://likely-cyan.vercel.app/",
       JWT_SECRET: TEST_JWT_SECRET
     });
 
@@ -19,7 +19,7 @@ describe("parseEnv", () => {
     expect(parsed.cookieSecure).toBe(false);
     expect(parsed.corsOriginsList).toEqual([
       "http://localhost:5173",
-      "https://app.likely.in"
+      "https://likely-cyan.vercel.app"
     ]);
   });
 
@@ -60,5 +60,57 @@ describe("parseEnv", () => {
       JWT_SECRET: TEST_JWT_SECRET
     });
     expect(testEnv.rateLimitEnabled).toBe(false);
+  });
+
+  it("matches exact and wildcard Vercel preview origins safely without allowing bare wildcard", () => {
+    const allowed = [
+      "https://likely-cyan.vercel.app",
+      "https://likely-*-santhoshreddynarra45-3425s-projects.vercel.app",
+      "*"
+    ];
+
+    expect(
+      isCorsOriginAllowed("https://likely-cyan.vercel.app", allowed, "production")
+    ).toBe(true);
+    expect(
+      isCorsOriginAllowed(
+        "https://likely-izzqst6zi-santhoshreddynarra45-3425s-projects.vercel.app",
+        allowed,
+        "production"
+      )
+    ).toBe(true);
+    expect(
+      isCorsOriginAllowed("https://evil.example.com", allowed, "production")
+    ).toBe(false);
+    expect(
+      isCorsOriginAllowed("https://evil.vercel.app", allowed, "production")
+    ).toBe(false);
+
+    const prodEnv = parseEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://likely:pass@localhost:5432/likely_prod",
+      JWT_SECRET: TEST_JWT_SECRET
+    });
+    expect(
+      isCorsOriginAllowed(
+        "https://likely-cyan.vercel.app",
+        prodEnv.corsOriginsList,
+        "production"
+      )
+    ).toBe(true);
+    expect(
+      isCorsOriginAllowed(
+        "https://client-rmfagtdwr-santhoshreddynarra45-3425s-projects.vercel.app",
+        prodEnv.corsOriginsList,
+        "production"
+      )
+    ).toBe(true);
+    expect(
+      isCorsOriginAllowed(
+        "https://arbitrary-other-app.vercel.app",
+        prodEnv.corsOriginsList,
+        "production"
+      )
+    ).toBe(false);
   });
 });

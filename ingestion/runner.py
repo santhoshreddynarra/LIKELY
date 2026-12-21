@@ -16,7 +16,11 @@ from ingestion.normalizers.opportunity import (
     normalize_opportunity,
 )
 from ingestion.sources.base import SourceConfig
-from ingestion.sources.registry import build_adapters, load_source_registry
+from ingestion.sources.registry import (
+    APPROVED_SOURCE_ADAPTERS,
+    build_adapters,
+    load_source_registry,
+)
 from ingestion.utils.http_client import PlaywrightHtmlRenderer, RespectfulHttpClient
 
 logger = logging.getLogger(__name__)
@@ -56,14 +60,17 @@ class IngestionRunner:
         sync_only: bool = False,
         dry_run: bool = False,
     ) -> list[SourceExecutionSummary]:
+        approved_sources = [
+            src for src in self.sources if src.adapter_type in APPROVED_SOURCE_ADAPTERS
+        ]
         selected_sources = [
             src
-            for src in self.sources
+            for src in approved_sources
             if src.is_active and (only_slug is None or src.slug == only_slug)
         ]
 
-        if not dry_run and self.node_client is not None and self.sources:
-            self.node_client.sync_sources(self.sources)
+        if not dry_run and self.node_client is not None and approved_sources:
+            self.node_client.sync_sources(approved_sources)
 
         if sync_only:
             return []
