@@ -10,6 +10,7 @@ import {
   Filter,
   GraduationCap,
   Layers,
+  Lock,
   Search,
   ShieldCheck,
   UserCheck
@@ -23,9 +24,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { JobCardSkeleton } from "@/components/ui/LoadingState";
+import { useOptionalAuth } from "@/features/auth/AuthContext";
 import { OpportunityCard } from "@/features/opportunities/OpportunityCard";
 import { OpportunityDetailModal } from "@/features/opportunities/OpportunityDetailModal";
-import { SAMPLE_PREVIEW_OPPORTUNITIES } from "@/features/opportunities/sampleOpportunities";
 import { fetchJobs } from "@/lib/api";
 
 const howItWorksSteps = [
@@ -95,6 +96,8 @@ const coreFeatures = [
 ];
 
 export function LandingPage() {
+  const auth = useOptionalAuth();
+  const isAuthenticated = Boolean(auth?.isAuthenticated);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState<"ALL" | OpportunityType>("ALL");
   const [selectedWorkMode, setSelectedWorkMode] = useState<"ALL" | WorkMode>("ALL");
@@ -103,17 +106,18 @@ export function LandingPage() {
   const jobsQuery = useQuery({
     queryKey: ["preview-jobs"],
     queryFn: () => fetchJobs({ limit: 8 }),
+    enabled: isAuthenticated,
     staleTime: 30_000
   });
 
-  const isLiveFromApi = Boolean(jobsQuery.data && jobsQuery.data.data.length > 0);
+  const isLiveFromApi = Boolean(
+    isAuthenticated && jobsQuery.data && jobsQuery.data.data.length > 0
+  );
 
   const sourceJobs = useMemo(() => {
-    if (jobsQuery.data && jobsQuery.data.data.length > 0) {
-      return jobsQuery.data.data;
-    }
-    return SAMPLE_PREVIEW_OPPORTUNITIES;
-  }, [jobsQuery.data]);
+    if (!isAuthenticated) return [];
+    return jobsQuery.data?.data ?? [];
+  }, [isAuthenticated, jobsQuery.data]);
 
   const filteredJobs = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -377,10 +381,10 @@ export function LandingPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-accent">
-                    Opportunity Discovery Preview
+                    Opportunity Discovery
                   </p>
                   <Badge variant={isLiveFromApi ? "success" : "neutral"}>
-                    {isLiveFromApi ? "Live API Preview" : "Sample Preview"}
+                    {isAuthenticated ? "Verified Feed" : "Members Only"}
                   </Badge>
                 </div>
                 <h2 className="mt-2 font-display text-2xl font-bold text-ink sm:text-3xl">
@@ -388,98 +392,140 @@ export function LandingPage() {
                 </h2>
               </div>
 
-              <Link to="/workspace">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                >
-                  Open full workspace
-                </Button>
-              </Link>
-            </div>
-
-            {/* Interactive Filters */}
-            <div className="mt-7 flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="w-full lg:max-w-sm">
-                <Input
-                  placeholder="Search role, skill, company, or city..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  leftIcon={<Search className="h-4 w-4" />}
-                  aria-label="Filter preview opportunities"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    { label: "All roles", value: "ALL" },
-                    { label: "Internships", value: "INTERNSHIP" },
-                    { label: "Fresher jobs", value: "FRESHER_JOB" }
-                  ] as const
-                ).map((option) => (
+              {isAuthenticated ? (
+                <Link to="/jobs">
                   <Button
-                    key={option.value}
+                    variant="outline"
                     size="sm"
-                    variant={selectedType === option.value ? "primary" : "secondary"}
-                    onClick={() => setSelectedType(option.value)}
+                    rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
                   >
-                    {option.label}
+                    Open job discovery
                   </Button>
-                ))}
-
-                <span className="mx-1 hidden h-5 w-px bg-border sm:inline-block" />
-
-                {(
-                  [
-                    { label: "Any mode", value: "ALL" },
-                    { label: "Remote", value: "REMOTE" },
-                    { label: "Hybrid", value: "HYBRID" },
-                    { label: "On-site", value: "ONSITE" }
-                  ] as const
-                ).map((mode) => (
-                  <Button
-                    key={mode.value}
-                    size="sm"
-                    variant={selectedWorkMode === mode.value ? "outline" : "ghost"}
-                    onClick={() => setSelectedWorkMode(mode.value)}
-                  >
-                    {mode.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            {/* Preview Cards */}
-            <div className="mt-6">
-              {jobsQuery.isLoading ? (
-                <div className="grid gap-4 md:grid-cols-2">
-                  <JobCardSkeleton />
-                  <JobCardSkeleton />
-                </div>
-              ) : filteredJobs.length === 0 ? (
-                <EmptyState
-                  title="No preview roles match those filters"
-                  description="Try clearing your search or switching role type and work mode filters."
-                  action={
-                    <Button variant="outline" size="sm" onClick={resetFilters}>
-                      Reset filters
-                    </Button>
-                  }
-                />
+                </Link>
               ) : (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {filteredJobs.slice(0, 4).map((job) => (
-                    <OpportunityCard
-                      key={job.id}
-                      job={job}
-                      onInspect={setInspectedJob}
-                    />
-                  ))}
-                </div>
+                <Link to="/login">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                  >
+                    Sign in to browse jobs
+                  </Button>
+                </Link>
               )}
             </div>
+
+            {!isAuthenticated ? (
+              <div className="mt-7 rounded-2xl border border-border bg-surface p-8 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Lock className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 font-display text-lg font-semibold text-ink">
+                  Sign in to access verified internships and fresher roles
+                </h3>
+                <p className="mx-auto mt-2 max-w-lg text-sm text-ink-secondary">
+                  Job listings, eligibility filters, search results, and
+                  application links are available exclusively to authenticated
+                  Likely students.
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <Link to="/register">
+                    <Button variant="primary" size="md">
+                      Create your Likely account
+                    </Button>
+                  </Link>
+                  <Link to="/login">
+                    <Button variant="outline" size="md">
+                      Sign in
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Interactive Filters */}
+                <div className="mt-7 flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="w-full lg:max-w-sm">
+                    <Input
+                      placeholder="Search role, skill, company, or city..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      leftIcon={<Search className="h-4 w-4" />}
+                      aria-label="Filter preview opportunities"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(
+                      [
+                        { label: "All roles", value: "ALL" },
+                        { label: "Internships", value: "INTERNSHIP" },
+                        { label: "Fresher jobs", value: "FRESHER_JOB" }
+                      ] as const
+                    ).map((option) => (
+                      <Button
+                        key={option.value}
+                        size="sm"
+                        variant={selectedType === option.value ? "primary" : "secondary"}
+                        onClick={() => setSelectedType(option.value)}
+                      >
+                        {option.label}
+                      </Button>
+                    ))}
+
+                    <span className="mx-1 hidden h-5 w-px bg-border sm:inline-block" />
+
+                    {(
+                      [
+                        { label: "Any mode", value: "ALL" },
+                        { label: "Remote", value: "REMOTE" },
+                        { label: "Hybrid", value: "HYBRID" },
+                        { label: "On-site", value: "ONSITE" }
+                      ] as const
+                    ).map((mode) => (
+                      <Button
+                        key={mode.value}
+                        size="sm"
+                        variant={selectedWorkMode === mode.value ? "outline" : "ghost"}
+                        onClick={() => setSelectedWorkMode(mode.value)}
+                      >
+                        {mode.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Preview Cards */}
+                <div className="mt-6">
+                  {jobsQuery.isLoading ? (
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <JobCardSkeleton />
+                      <JobCardSkeleton />
+                    </div>
+                  ) : filteredJobs.length === 0 ? (
+                    <EmptyState
+                      title="No preview roles match those filters"
+                      description="Try clearing your search or switching role type and work mode filters."
+                      action={
+                        <Button variant="outline" size="sm" onClick={resetFilters}>
+                          Reset filters
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {filteredJobs.slice(0, 4).map((job) => (
+                        <OpportunityCard
+                          key={job.id}
+                          job={job}
+                          onInspect={setInspectedJob}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </section>
 

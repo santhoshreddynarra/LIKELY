@@ -77,28 +77,28 @@ export function Navbar({
           <a href="/#preview" className="hover:text-ink transition-colors">
             Discovery preview
           </a>
-          <Link
-            to="/jobs"
-            className={
-              isJobs
-                ? "text-accent font-semibold"
-                : "hover:text-ink transition-colors"
-            }
-          >
-            Jobs
-          </Link>
-          <Link
-            to="/workspace"
-            className={
-              isWorkspace
-                ? "text-accent font-semibold"
-                : "hover:text-ink transition-colors"
-            }
-          >
-            Workspace
-          </Link>
           {isAuthenticated ? (
             <>
+              <Link
+                to="/jobs"
+                className={
+                  isJobs
+                    ? "text-accent font-semibold"
+                    : "hover:text-ink transition-colors"
+                }
+              >
+                Jobs
+              </Link>
+              <Link
+                to="/workspace"
+                className={
+                  isWorkspace
+                    ? "text-accent font-semibold"
+                    : "hover:text-ink transition-colors"
+                }
+              >
+                Workspace
+              </Link>
               <Link
                 to="/dashboard"
                 className={

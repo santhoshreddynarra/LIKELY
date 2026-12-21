@@ -130,8 +130,20 @@ describe("Ingestion backend integration", () => {
     expect(firstIngest.body.data.source.healthStatus).toBe("HEALTHY");
     expect(firstIngest.body.data.source.lastFetchedAt).toBeTruthy();
 
-    // Verify visible via public GET /api/v1/jobs API
-    const jobsRes = await request(app).get(
+    // Verify unauthenticated GET /api/v1/jobs is blocked (401), and authenticated student sees it
+    const unauthJobs = await request(app).get(
+      `/api/v1/jobs?sourceSlug=${sourcePrimarySlug}`
+    );
+    expect(unauthJobs.status).toBe(401);
+
+    const studentAgent = request.agent(app);
+    await studentAgent.post("/api/v1/auth/register").send({
+      fullName: "Ingestion Viewer",
+      email: `${runKey}-viewer@likely-test.invalid`,
+      password: "Password123"
+    });
+
+    const jobsRes = await studentAgent.get(
       `/api/v1/jobs?sourceSlug=${sourcePrimarySlug}`
     );
     expect(jobsRes.status).toBe(200);
@@ -209,12 +221,12 @@ describe("Ingestion backend integration", () => {
     expect(disappearedIngest.status).toBe(200);
     expect(disappearedIngest.body.data.fetchRun.itemsMarkedClosed).toBe(1);
 
-    const activeAfterClose = await request(app).get(
+    const activeAfterClose = await studentAgent.get(
       `/api/v1/jobs?sourceSlug=${sourcePrimarySlug}`
     );
     expect(activeAfterClose.body.data).toHaveLength(0);
 
-    const closedQuery = await request(app).get(
+    const closedQuery = await studentAgent.get(
       `/api/v1/jobs?sourceSlug=${sourcePrimarySlug}&status=POSSIBLY_CLOSED`
     );
     expect(closedQuery.body.data).toHaveLength(1);

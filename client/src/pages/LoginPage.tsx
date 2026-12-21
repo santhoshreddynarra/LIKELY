@@ -68,7 +68,7 @@ export function LoginPage() {
       } else if (fromPath && fromPath !== "/login" && fromPath !== "/register") {
         navigate(fromPath, { replace: true });
       } else {
-        navigate("/dashboard", { replace: true });
+        navigate("/jobs", { replace: true });
       }
     } catch (err) {
       setErrors({

@@ -44,7 +44,10 @@ export function createApp(options?: CreateAppOptions): Express {
           callback(null, true);
           return;
         }
-        if (env.corsOriginsList.includes(origin)) {
+        const isDevLoopback =
+          env.NODE_ENV !== "production" &&
+          /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+        if (env.corsOriginsList.includes(origin) || isDevLoopback) {
           callback(null, true);
           return;
         }

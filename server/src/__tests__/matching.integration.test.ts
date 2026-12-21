@@ -193,13 +193,12 @@ describe("Phase 6 Intelligent Matching API & Cache Integration", () => {
     }
   });
 
-  it("requires authentication on /matches endpoints and omits match for guest /jobs requests", async () => {
+  it("requires authentication on /matches and /jobs endpoints", async () => {
     const unauthRec = await request(app).get("/api/v1/matches/recommended");
     expect(unauthRec.status).toBe(401);
 
     const guestJobs = await request(app).get(`/api/v1/jobs?sourceSlug=${sourceSlug}`);
-    expect(guestJobs.status).toBe(200);
-    expect(guestJobs.body.data[0].match).toBeUndefined();
+    expect(guestJobs.status).toBe(401);
   });
 
   it("caches matches in PostgreSQL and recalculates when profile, resume, or job changes", async () => {

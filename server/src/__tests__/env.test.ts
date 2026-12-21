@@ -7,7 +7,7 @@ describe("parseEnv", () => {
   it("parses valid environment variables and applies defaults", () => {
     const parsed = parseEnv({
       DATABASE_URL: "postgresql://likely:pass@localhost:5432/likely_dev",
-      CORS_ORIGINS: "http://localhost:5173, https://app.likely.in",
+      CORS_ORIGINS: "http://localhost:5173/, https://likely-cyan.vercel.app/",
       JWT_SECRET: TEST_JWT_SECRET
     });
 
@@ -19,7 +19,7 @@ describe("parseEnv", () => {
     expect(parsed.cookieSecure).toBe(false);
     expect(parsed.corsOriginsList).toEqual([
       "http://localhost:5173",
-      "https://app.likely.in"
+      "https://likely-cyan.vercel.app"
     ]);
   });
 

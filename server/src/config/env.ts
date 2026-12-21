@@ -81,7 +81,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
   }
 
   const corsOriginsList = parsed.data.CORS_ORIGINS.split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
 
   const cookieSameSite = parsed.data.COOKIE_SAME_SITE ?? "lax";

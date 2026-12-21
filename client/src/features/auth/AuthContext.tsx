@@ -42,10 +42,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setAccountCache = useCallback(
     (account: StudentAccountPayload | null) => {
+      void queryClient.cancelQueries({ queryKey: AUTH_QUERY_KEY });
       if (account) {
         queryClient.setQueryData(AUTH_QUERY_KEY, account);
       } else {
-        queryClient.removeQueries({ queryKey: AUTH_QUERY_KEY });
+        queryClient.setQueryData(AUTH_QUERY_KEY, null);
       }
     },
     [queryClient]
@@ -57,8 +58,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await logoutAccount();
+    void queryClient.cancelQueries({ queryKey: AUTH_QUERY_KEY });
     queryClient.setQueryData(AUTH_QUERY_KEY, null);
-    queryClient.removeQueries({ queryKey: AUTH_QUERY_KEY });
+    queryClient.removeQueries({
+      predicate: (query) => query.queryKey[0] !== AUTH_QUERY_KEY[0]
+    });
   }, [queryClient]);
 
   const account = meQuery.isError ? null : (meQuery.data ?? null);

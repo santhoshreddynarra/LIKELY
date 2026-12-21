@@ -112,10 +112,23 @@ vi.mock("@/lib/api", async () => {
 });
 
 describe("Phase 4 Job Discovery & Job Detail Pages", () => {
-  it("renders job cards with AI match placeholder and 'Not specified' for unknown fields", async () => {
-    vi.mocked(api.fetchCurrentAccount).mockRejectedValue(
-      new Error("Unauthenticated")
-    );
+  it("renders job cards with 'Not specified' for unknown fields for authenticated users", async () => {
+    vi.mocked(api.fetchCurrentAccount).mockResolvedValue({
+      user: {
+        id: "u1",
+        email: "dev@college.edu.in",
+        fullName: "Dev Patel",
+        role: "STUDENT",
+        isEmailVerified: false,
+        onboardingCompleted: true,
+        onboardingStep: 4,
+        onboardingCompletedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      profile: null,
+      preference: null
+    });
     vi.mocked(api.fetchJobs).mockResolvedValue({
       success: true,
       data: [knownFieldsJob, unknownFieldsJob],
@@ -144,9 +157,6 @@ describe("Phase 4 Job Discovery & Job Detail Pages", () => {
       await screen.findByText(/Campus Engineering Trainee/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/Backend Python Intern/i)).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/Sign in for personalized match/i)
-    ).toHaveLength(2);
     expect(screen.getAllByText(/Not specified/i).length).toBeGreaterThanOrEqual(3);
 
     // Relevance toggle triggers fetchJobs with sort="relevance"

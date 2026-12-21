@@ -76,9 +76,9 @@ describe("Express app foundation", () => {
 
     const res = await request(app).get("/api/v1/jobs?limit=999");
 
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    expect(res.body.error.code).toBe("AUTH_REQUIRED");
   });
 
   it("returns 404 JSON envelope for unknown routes", async () => {
