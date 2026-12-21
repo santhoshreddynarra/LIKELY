@@ -82,5 +82,35 @@ describe("parseEnv", () => {
     expect(
       isCorsOriginAllowed("https://evil.example.com", allowed, "production")
     ).toBe(false);
+    expect(
+      isCorsOriginAllowed("https://evil.vercel.app", allowed, "production")
+    ).toBe(false);
+
+    const prodEnv = parseEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://likely:pass@localhost:5432/likely_prod",
+      JWT_SECRET: TEST_JWT_SECRET
+    });
+    expect(
+      isCorsOriginAllowed(
+        "https://likely-cyan.vercel.app",
+        prodEnv.corsOriginsList,
+        "production"
+      )
+    ).toBe(true);
+    expect(
+      isCorsOriginAllowed(
+        "https://client-rmfagtdwr-santhoshreddynarra45-3425s-projects.vercel.app",
+        prodEnv.corsOriginsList,
+        "production"
+      )
+    ).toBe(true);
+    expect(
+      isCorsOriginAllowed(
+        "https://arbitrary-other-app.vercel.app",
+        prodEnv.corsOriginsList,
+        "production"
+      )
+    ).toBe(false);
   });
 });

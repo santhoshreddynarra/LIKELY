@@ -102,9 +102,19 @@ export function extractApiErrorMessage(
     if (data?.error?.message) {
       return data.error.message;
     }
-    if (!err.response) {
-      return "Unable to reach the Likely API server. Please ensure the backend server is running and try again.";
+    if (err.response) {
+      const statusText = err.response.statusText?.trim();
+      return statusText
+        ? `Server error (${err.response.status}): ${statusText}.`
+        : `Server error (${err.response.status}). Please try again.`;
     }
+    if (
+      err.code === "ECONNABORTED" ||
+      err.message.toLowerCase().includes("timeout")
+    ) {
+      return "Request timed out while contacting the Likely API server. The server may be starting up—please try again.";
+    }
+    return `Unable to reach the Likely API server (${baseURL}). Check your internet connection or server CORS/availability.`;
   }
   if (err instanceof Error && err.message) {
     return err.message;

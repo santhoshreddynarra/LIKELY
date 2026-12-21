@@ -290,5 +290,29 @@ describe("Auth pages", () => {
       api.resolveApiBaseUrl("https://likely-backend-2bhl.onrender.com/api/", false)
     ).toBe("https://likely-backend-2bhl.onrender.com/api");
     expect(api.resolveApiBaseUrl("http://localhost:4000/api", true)).toBe("/api");
+
+    const http502 = new AxiosError(
+      "Request failed with status code 502",
+      "ERR_BAD_RESPONSE",
+      { headers: new AxiosHeaders() },
+      null,
+      {
+        status: 502,
+        statusText: "Bad Gateway",
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+        data: "<html>502 Bad Gateway</html>"
+      }
+    );
+    expect(api.extractApiErrorMessage(http502)).toBe(
+      "Server error (502): Bad Gateway."
+    );
+
+    const timeoutErr = new AxiosError(
+      "timeout of 10000ms exceeded",
+      "ECONNABORTED",
+      { headers: new AxiosHeaders() }
+    );
+    expect(api.extractApiErrorMessage(timeoutErr)).toMatch(/timed out/i);
   });
 });

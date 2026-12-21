@@ -1,6 +1,7 @@
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app";
+import { resetEnvCacheForTests } from "../config/env";
 
 beforeAll(() => {
   process.env.NODE_ENV = "test";
@@ -94,5 +95,59 @@ describe("Express app foundation", () => {
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe("ROUTE_NOT_FOUND");
+  });
+
+  it("handles OPTIONS preflight for allowed Vercel origins and rejects untrusted origins", async () => {
+    const prevCors = process.env.CORS_ORIGINS;
+    process.env.CORS_ORIGINS =
+      "https://likely-cyan.vercel.app,https://client-*-santhoshreddynarra45-3425s-projects.vercel.app";
+    resetEnvCacheForTests();
+
+    try {
+      const app = createApp({
+        healthDeps: {
+          checkDatabase: async () => ({ status: "up" }),
+          checkRedis: async () => ({ status: "not_configured" })
+        }
+      });
+
+      const allowedProd = await request(app)
+        .options("/api/v1/auth/register")
+        .set("Origin", "https://likely-cyan.vercel.app")
+        .set("Access-Control-Request-Method", "POST");
+      expect(allowedProd.status).toBe(204);
+      expect(allowedProd.headers["access-control-allow-origin"]).toBe(
+        "https://likely-cyan.vercel.app"
+      );
+      expect(allowedProd.headers["access-control-allow-credentials"]).toBe(
+        "true"
+      );
+
+      const allowedPreview = await request(app)
+        .options("/api/v1/auth/register")
+        .set(
+          "Origin",
+          "https://client-rmfagtdwr-santhoshreddynarra45-3425s-projects.vercel.app"
+        )
+        .set("Access-Control-Request-Method", "POST");
+      expect(allowedPreview.status).toBe(204);
+      expect(allowedPreview.headers["access-control-allow-origin"]).toBe(
+        "https://client-rmfagtdwr-santhoshreddynarra45-3425s-projects.vercel.app"
+      );
+
+      const rejected = await request(app)
+        .options("/api/v1/auth/register")
+        .set("Origin", "https://untrusted.vercel.app")
+        .set("Access-Control-Request-Method", "POST");
+      expect(rejected.status).toBe(403);
+      expect(rejected.body.error.code).toBe("CORS_FORBIDDEN");
+    } finally {
+      if (prevCors === undefined) {
+        delete process.env.CORS_ORIGINS;
+      } else {
+        process.env.CORS_ORIGINS = prevCors;
+      }
+      resetEnvCacheForTests();
+    }
   });
 });

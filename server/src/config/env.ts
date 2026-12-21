@@ -70,6 +70,15 @@ export type AppEnv = Omit<
   rateLimitEnabled: boolean;
 };
 
+export const KNOWN_VERCEL_PRODUCTION_ORIGINS = [
+  "https://likely-cyan.vercel.app",
+  "https://client-taupe-seven-57.vercel.app",
+  "https://client-santhoshreddynarra45-3425s-projects.vercel.app",
+  "https://client-git-main-santhoshreddynarra45-3425s-projects.vercel.app",
+  "https://likely-*-santhoshreddynarra45-3425s-projects.vercel.app",
+  "https://client-*-santhoshreddynarra45-3425s-projects.vercel.app"
+] as const;
+
 export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
   const parsed = envSchema.safeParse(rawEnv);
 
@@ -80,9 +89,16 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     throw new Error(`Invalid environment configuration: ${details}`);
   }
 
-  const corsOriginsList = parsed.data.CORS_ORIGINS.split(",")
+  const configuredOrigins = parsed.data.CORS_ORIGINS.split(",")
     .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
+
+  const corsOriginsList =
+    parsed.data.NODE_ENV === "production"
+      ? Array.from(
+          new Set([...configuredOrigins, ...KNOWN_VERCEL_PRODUCTION_ORIGINS])
+        )
+      : configuredOrigins;
 
   const cookieSameSite = parsed.data.COOKIE_SAME_SITE ?? "lax";
   const cookieSecure =
