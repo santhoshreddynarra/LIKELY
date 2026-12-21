@@ -20,6 +20,35 @@ export async function defaultCheckDatabase(): Promise<HealthDependencyCheck> {
   try {
     const prisma = getPrismaClient();
     await prisma.$queryRaw`SELECT 1`;
+    const schemaCheck = await prisma.$queryRaw<
+      Array<{
+        has_user: boolean;
+        has_fetch_run: boolean;
+        has_job: boolean;
+        has_job_source: boolean;
+      }>
+    >`
+      SELECT
+        to_regclass('public."User"') IS NOT NULL AS has_user,
+        to_regclass('public."FetchRun"') IS NOT NULL AS has_fetch_run,
+        to_regclass('public."Job"') IS NOT NULL AS has_job,
+        to_regclass('public."JobSource"') IS NOT NULL AS has_job_source
+    `;
+    const row = schemaCheck[0];
+    const missing: string[] = [];
+    if (!row?.has_user) missing.push("User");
+    if (!row?.has_fetch_run) missing.push("FetchRun");
+    if (!row?.has_job) missing.push("Job");
+    if (!row?.has_job_source) missing.push("JobSource");
+
+    if (missing.length > 0) {
+      return {
+        status: "down",
+        latencyMs: Math.round(performance.now() - startedAt),
+        message: `Database schema missing required tables (${missing.join(", ")}). Run prisma migrate deploy.`
+      };
+    }
+
     return {
       status: "up",
       latencyMs: Math.round(performance.now() - startedAt)

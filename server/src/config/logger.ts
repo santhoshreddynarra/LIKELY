@@ -17,6 +17,19 @@ export function getLogger(): Logger {
       service: "likely-api",
       env: env.NODE_ENV
     },
+    redact: {
+      paths: [
+        "req.headers.authorization",
+        "req.headers.cookie",
+        "password",
+        "*.password",
+        "*.passwordHash",
+        "*.token",
+        "*.jwt",
+        "*.secret"
+      ],
+      censor: "[REDACTED]"
+    },
     ...(isDev
       ? {
           transport: {

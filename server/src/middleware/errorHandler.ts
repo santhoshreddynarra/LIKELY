@@ -68,6 +68,10 @@ export function errorHandler(
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2002") {
+      logger.warn(
+        { prismaCode: err.code, prismaMeta: err.meta, requestId, path: req.originalUrl },
+        "Prisma unique constraint violation"
+      );
       return sendError(
         res,
         409,
@@ -76,11 +80,48 @@ export function errorHandler(
       );
     }
     if (err.code === "P2025") {
+      logger.warn(
+        { prismaCode: err.code, prismaMeta: err.meta, requestId, path: req.originalUrl },
+        "Prisma record not found"
+      );
       return sendError(res, 404, "RECORD_NOT_FOUND", "Requested record was not found");
     }
+
+    const schemaHint =
+      err.code === "P2021" || err.code === "P2022"
+        ? "Database schema/migration mismatch; run prisma migrate deploy"
+        : "Prisma known request error";
+    logger.error(
+      {
+        err,
+        prismaCode: err.code,
+        prismaMeta: err.meta,
+        requestId,
+        method: req.method,
+        path: req.originalUrl
+      },
+      schemaHint
+    );
+    captureServerException(err, {
+      requestId,
+      path: req.originalUrl,
+      method: req.method,
+      statusCode: 500
+    });
+    return sendError(
+      res,
+      500,
+      "INTERNAL_SERVER_ERROR",
+      env.NODE_ENV === "production"
+        ? "An unexpected internal error occurred"
+        : `${schemaHint} (${err.code})`
+    );
   }
 
-  logger.error({ err, requestId, path: req.originalUrl }, "Unhandled server error");
+  logger.error(
+    { err, requestId, method: req.method, path: req.originalUrl },
+    "Unhandled server error"
+  );
   captureServerException(err, {
     requestId,
     path: req.originalUrl,

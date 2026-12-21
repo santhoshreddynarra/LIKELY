@@ -6,7 +6,7 @@ services:
     plan: starter
     buildCommand: npm ci && npm run build --workspace=shared && npm run db:generate --workspace=server && npm run build --workspace=server
     preDeployCommand: npm run db:migrate:deploy --workspace=server
-    startCommand: npm start --workspace=server
+    startCommand: npm run start:migrate --workspace=server
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:

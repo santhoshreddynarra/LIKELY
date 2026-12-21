@@ -1,7 +1,11 @@
+import { Prisma } from "@prisma/client";
+import express from "express";
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app";
 import { resetEnvCacheForTests } from "../config/env";
+import { errorHandler } from "../middleware/errorHandler";
+import { requestContextMiddleware } from "../middleware/requestContext";
 
 beforeAll(() => {
   process.env.NODE_ENV = "test";
@@ -149,5 +153,57 @@ describe("Express app foundation", () => {
       }
       resetEnvCacheForTests();
     }
+  });
+
+  it("maps Prisma P2002 to 409 and returns sanitized 500 with requestId on P2022 schema mismatch", async () => {
+    const miniApp = express();
+    miniApp.use(requestContextMiddleware);
+    miniApp.get("/p2002", (_req, _res, next) => {
+      next(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          clientVersion: "6.19.3"
+        })
+      );
+    });
+    miniApp.get("/p2022", (_req, _res, next) => {
+      next(
+        new Prisma.PrismaClientKnownRequestError("Column does not exist", {
+          code: "P2022",
+          clientVersion: "6.19.3"
+        })
+      );
+    });
+    miniApp.use(errorHandler);
+
+    const dupRes = await request(miniApp).get("/p2002");
+    expect(dupRes.status).toBe(409);
+    expect(dupRes.body.error.code).toBe("UNIQUE_CONSTRAINT_VIOLATION");
+    expect(dupRes.body.requestId).toBeTruthy();
+
+    const schemaRes = await request(miniApp).get("/p2022");
+    expect(schemaRes.status).toBe(500);
+    expect(schemaRes.body.error.code).toBe("INTERNAL_SERVER_ERROR");
+    expect(schemaRes.body.requestId).toBeTruthy();
+  });
+
+  it("reports 503 degraded health when required database tables are missing", async () => {
+    const app = createApp({
+      healthDeps: {
+        checkDatabase: async () => ({
+          status: "down",
+          latencyMs: 3,
+          message:
+            "Database schema missing required tables (User, FetchRun). Run prisma migrate deploy."
+        }),
+        checkRedis: async () => ({ status: "not_configured" })
+      }
+    });
+
+    const res = await request(app).get("/api/health");
+    expect(res.status).toBe(503);
+    expect(res.body.data.status).toBe("degraded");
+    expect(res.body.data.checks.database.status).toBe("down");
+    expect(res.body.data.checks.database.message).toMatch(/User, FetchRun/);
   });
 });
