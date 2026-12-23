@@ -57,6 +57,8 @@ class RawOpportunity:
     company_website_url: str | None = None
     source_url: str | None = None
     source_platform: str | None = None
+    source_type: str | None = None
+    source_name: str | None = None
     employment_type: str | None = None
     workplace_type: str | None = None
     is_remote: bool | None = None

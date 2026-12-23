@@ -405,4 +405,68 @@ describe("Ingestion backend integration", () => {
     expect(statsRes.body.data.expiredOrClosedJobs).toBeGreaterThanOrEqual(1);
     expect(typeof statsRes.body.data.countsBySource.greenhouse).toBe("number");
   });
+
+  it("rejects wellfound adapter and skips jobs whose URLs belong to disallowed aggregators", async () => {
+    const app = createApp();
+
+    const wellfoundSync = await request(app)
+      .post("/api/v1/ingestion/sources/sync")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sources: [
+          {
+            name: "Wellfound Disallowed",
+            slug: `wellfound-disallowed-${Date.now()}`,
+            sourceType: "JOB_BOARD",
+            adapterType: "wellfound",
+            baseUrl: "https://wellfound.com/jobs",
+            companyName: "Wellfound",
+            companySlug: `wellfound-${Date.now()}`
+          }
+        ]
+      });
+    expect(wellfoundSync.status).toBe(422);
+
+    const disallowedUrls = [
+      "https://in.indeed.com/viewjob?jk=111",
+      "https://wellfound.com/jobs/222",
+      "https://internshala.com/internship/detail/333",
+      "https://www.naukri.com/job-listings-444",
+      "https://www.glassdoor.co.in/job-listing/555"
+    ];
+
+    const ingestDisallowed = await request(app)
+      .post("/api/v1/ingestion/ingest")
+      .set("X-Ingestion-Token", TEST_TOKEN)
+      .send({
+        sourceSlug: sourcePrimarySlug,
+        status: "COMPLETED",
+        isFullSnapshot: false,
+        items: disallowedUrls.map((url, idx) => ({
+          externalId: `disallowed-${idx}-${Date.now()}`,
+          slug: `disallowed-job-${idx}-${Date.now()}`,
+          title: "Software Engineer Intern",
+          companyName: "Acme India Test",
+          companySlug: testCompanySlug,
+          applyUrl: url,
+          canonicalUrl: url,
+          location: "Bengaluru, India",
+          description: "Should be rejected by strict source policy",
+          opportunityType: "INTERNSHIP",
+          workMode: "ONSITE",
+          isIndiaRemote: false,
+          eligibleDegrees: ["B.Tech"],
+          eligibleBranches: ["CSE"],
+          eligibleGradYears: [2026],
+          skills: ["Python"],
+          contentHash: `${idx}`.repeat(64)
+        }))
+      });
+
+    expect(ingestDisallowed.status).toBe(200);
+    expect(ingestDisallowed.body.data.fetchRun.itemsSkipped).toBe(
+      disallowedUrls.length
+    );
+    expect(ingestDisallowed.body.data.fetchRun.itemsCreated).toBe(0);
+  });
 });

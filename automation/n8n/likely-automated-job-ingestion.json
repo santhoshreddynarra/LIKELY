@@ -1,0 +1,352 @@
+{
+  "name": "Likely - Automated Job Ingestion",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "schedule-6h",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -960,
+        180
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Execution",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.LIKELY_API_URL || 'https://likely-backend-2bhl.onrender.com/api').replace(/\\/+$/, '') + '/v1/ingestion/sources/sync' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Ingestion-Token",
+              "value": "={{ $env.INGESTION_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"sources\": [\n    {\n      \"name\": \"SerpApi Google Jobs Discovery\",\n      \"slug\": \"serpapi-google-jobs-india\",\n      \"sourceType\": \"COMPANY_CAREERS\",\n      \"adapterType\": \"serpapi_google_jobs\",\n      \"baseUrl\": \"https://serpapi.com/search.json\",\n      \"isActive\": true,\n      \"rateLimitMs\": 1500,\n      \"respectRobotsTxt\": false,\n      \"config\": {\n        \"mode\": \"n8n_discovery\",\n        \"allowedFinalSources\": [\"company_career_portal\", \"linkedin_jobs\"]\n      }\n    }\n  ]\n}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "sync-source",
+      "name": "Sync Approved Source",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -720,
+        280
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.LIKELY_API_URL || 'https://likely-backend-2bhl.onrender.com/api').replace(/\\/+$/, '') + '/v1/ingestion/heartbeat' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Ingestion-Token",
+              "value": "={{ $env.INGESTION_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"workerId\": \"n8n-likely-automated-ingestion\",\n  \"status\": \"running\",\n  \"sourcesChecked\": 1,\n  \"message\": \"Starting 6-hour SerpApi Google Jobs discovery cycle\"\n}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "heartbeat-running",
+      "name": "Heartbeat Running",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -500,
+        280
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const queries = [\n  { q: 'Software Engineering Intern', location: 'India' },\n  { q: 'Backend Intern', location: 'Bengaluru, Karnataka, India' },\n  { q: 'Frontend Intern', location: 'Hyderabad, Telangana, India' },\n  { q: 'AI ML Intern', location: 'Pune, Maharashtra, India' },\n  { q: 'Graduate Software Engineer', location: 'India' },\n  { q: 'Entry Level Software Engineer', location: 'Chennai, Tamil Nadu, India' },\n  { q: 'Associate Software Engineer', location: 'Mumbai, Maharashtra, India' },\n  { q: 'SDE 1 Fresher', location: 'Delhi, India' },\n  { q: 'Software Engineer Fresher Remote', location: 'India' }\n];\n\nreturn queries.map((entry, idx) => ({\n  json: {\n    queryIndex: idx,\n    q: entry.q,\n    location: entry.location,\n    gl: 'in',\n    hl: 'en',\n    next_page_token: ''\n  }\n}));"
+      },
+      "id": "build-queries",
+      "name": "Build India Search Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -280,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://serpapi.com/search.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_jobs"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.q }}"
+            },
+            {
+              "name": "location",
+              "value": "={{ $json.location }}"
+            },
+            {
+              "name": "gl",
+              "value": "={{ $json.gl }}"
+            },
+            {
+              "name": "hl",
+              "value": "={{ $json.hl }}"
+            },
+            {
+              "name": "api_key",
+              "value": "={{ $env.SERPAPI_API_KEY }}"
+            },
+            {
+              "name": "next_page_token",
+              "value": "={{ $json.next_page_token || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "serpapi-fetch",
+      "name": "SerpApi Google Jobs Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -40,
+        280
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst DISALLOWED_HOSTS = [\n  'indeed.com', 'indeed.co.in', 'wellfound.com', 'angel.co',\n  'internshala.com', 'naukri.com', 'glassdoor.com', 'glassdoor.co.in',\n  'cutshort.io', 'instahyre.com', 'monster.com', 'monsterindia.com',\n  'foundit.in', 'foundit.com', 'shine.com', 'timesjobs.com',\n  'ziprecruiter.com', 'simplyhired.com', 'jooble.org', 'adzuna.in',\n  'adzuna.com', 'talent.com', 'unstop.com', 'apna.co', 'hirist.tech',\n  'freshersworld.com', 'ambitionbox.com', 'snaphunt.com', 'hirect.in',\n  'google.com', 'serpapi.com', 'example.invalid', 'localhost', '127.0.0.1'\n];\n\nconst SENIOR_RE = /\\b(?:senior|sr\\.?|staff|principal|lead|architect|manager|director|vp|vice\\s+president|head\\s+of|chief|iii|iv)\\b/i;\nconst HIGH_EXP_RE = /\\b([3-9]|\\d{2})\\+?\\s*(?:to\\s*\\d+\\s*)?years?\\s+(?:of\\s+)?experience\\b/i;\nconst INTERN_RE = /\\b(?:intern|internship|trainee|apprentice|co-?op)\\b/i;\n\nconst SKILL_PATTERNS = [\n  [/\\bpython\\b/i, 'Python'],\n  [/\\btypescript\\b/i, 'TypeScript'],\n  [/\\bjavascript\\b/i, 'JavaScript'],\n  [/\\bnode\\.?js\\b/i, 'Node.js'],\n  [/\\breact(?:\\.?js)?\\b/i, 'React'],\n  [/\\bnext\\.?js\\b/i, 'Next.js'],\n  [/\\bjava\\b/i, 'Java'],\n  [/\\bgo(?:lang)?\\b/i, 'Go'],\n  [/\\bpostgresql|postgres\\b/i, 'PostgreSQL'],\n  [/\\bmongodb\\b/i, 'MongoDB'],\n  [/\\bredis\\b/i, 'Redis'],\n  [/\\bdocker\\b/i, 'Docker'],\n  [/\\bkubernetes\\b/i, 'Kubernetes'],\n  [/\\baws\\b/i, 'AWS'],\n  [/\\bpytorch\\b/i, 'PyTorch'],\n  [/\\btensorflow\\b/i, 'TensorFlow'],\n  [/\\bsql\\b/i, 'SQL'],\n  [/\\bgit\\b/i, 'Git']\n];\n\nfunction matchesDomain(host, domain) {\n  return host === domain || host.endsWith('.' + domain);\n}\n\nfunction isValidHttpUrl(raw) {\n  if (!raw || typeof raw !== 'string') return false;\n  try {\n    const u = new URL(raw.trim());\n    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;\n    const host = u.hostname.toLowerCase();\n    if (!host || host.endsWith('.invalid') || host.endsWith('.local')) return false;\n    return !DISALLOWED_HOSTS.some((d) => matchesDomain(host, d));\n  } catch {\n    return false;\n  }\n}\n\nfunction isLinkedInJobsUrl(raw) {\n  if (!isValidHttpUrl(raw)) return false;\n  const u = new URL(raw.trim());\n  return matchesDomain(u.hostname.toLowerCase(), 'linkedin.com') && u.pathname.toLowerCase().includes('/jobs');\n}\n\nfunction isOfficialCompanyPortal(raw) {\n  if (!isValidHttpUrl(raw)) return false;\n  const host = new URL(raw.trim()).hostname.toLowerCase();\n  return !matchesDomain(host, 'linkedin.com');\n}\n\nfunction selectPermittedUrl(job) {\n  const candidates = [];\n  for (const opt of (job.apply_options || [])) {\n    if (opt && opt.link && isValidHttpUrl(opt.link)) candidates.push(opt.link.trim());\n  }\n  for (const rel of (job.related_links || [])) {\n    if (rel && rel.link && isValidHttpUrl(rel.link)) candidates.push(rel.link.trim());\n  }\n  const companyUrl = candidates.find((u) => isOfficialCompanyPortal(u));\n  if (companyUrl) return { url: companyUrl, isLinkedIn: false };\n  const linkedinUrl = candidates.find((u) => isLinkedInJobsUrl(u));\n  if (linkedinUrl) return { url: linkedinUrl, isLinkedIn: true };\n  return null;\n}\n\nfunction slugify(val) {\n  return String(val || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120);\n}\n\nconst seenKeys = new Set();\nconst normalizedItems = [];\nlet rawCount = 0;\nlet rejectedSourceCount = 0;\nlet filteredSeniorCount = 0;\nconst errors = [];\n\nfor (const item of $input.all()) {\n  const payload = item.json || {};\n  if (payload.error) {\n    errors.push(String(payload.error));\n    continue;\n  }\n  const jobs = payload.jobs_results || [];\n  for (const job of jobs) {\n    rawCount += 1;\n    const title = String(job.title || '').trim();\n    const companyName = String(job.company_name || '').trim();\n    const description = String(job.description || '').trim();\n    const location = String(job.location || 'India').trim();\n    if (!title || !companyName || !description) continue;\n\n    const selected = selectPermittedUrl(job);\n    if (!selected) {\n      rejectedSourceCount += 1;\n      continue;\n    }\n\n    if (SENIOR_RE.test(title) || HIGH_EXP_RE.test(description)) {\n      filteredSeniorCount += 1;\n      continue;\n    }\n\n    const opportunityType = INTERN_RE.test(title + ' ' + ((job.detected_extensions || {}).schedule_type || ''))\n      ? 'INTERNSHIP'\n      : 'FRESHER_JOB';\n\n    const combined = (location + ' ' + description).toLowerCase();\n    const isRemote = Boolean((job.detected_extensions || {}).work_from_home) || combined.includes('remote');\n    const workMode = isRemote ? 'REMOTE' : (combined.includes('hybrid') ? 'HYBRID' : 'ONSITE');\n\n    const skills = [];\n    for (const [re, label] of SKILL_PATTERNS) {\n      if (re.test(title + ' ' + description) && !skills.includes(label)) skills.push(label);\n    }\n\n    const externalId = String(job.job_id || slugify(companyName + '-' + title)).slice(0, 150);\n    const dedupeKey = externalId + '::' + selected.url;\n    if (seenKeys.has(dedupeKey)) continue;\n    seenKeys.add(dedupeKey);\n\n    const companySlug = slugify(companyName) || 'company';\n    const slug = slugify(title + '-' + companyName + '-' + externalId.slice(0, 24));\n    const sourceName = selected.isLinkedIn ? 'LinkedIn Jobs' : 'Company Career Portal';\n    const sourceType = selected.isLinkedIn ? 'JOB_BOARD' : 'COMPANY_CAREERS';\n\n    const hashPayload = JSON.stringify({ title, location, workMode, opportunityType, applyUrl: selected.url, description, skills: [...skills].sort() });\n    const contentHash = crypto.createHash('sha256').update(hashPayload).digest('hex');\n\n    normalizedItems.push({\n      externalId,\n      externalJobId: externalId,\n      slug,\n      title,\n      companyName,\n      companySlug,\n      canonicalUrl: selected.url,\n      applyUrl: selected.url,\n      applicationUrl: selected.url,\n      originalApplicationUrl: selected.url,\n      sourceUrl: selected.url,\n      sourcePlatform: sourceName,\n      sourceType,\n      sourceName,\n      opportunityType,\n      workMode,\n      location,\n      isIndiaRemote: isRemote && combined.includes('india'),\n      eligibleBranches: [],\n      eligibleDegrees: [],\n      eligibleGradYears: [],\n      skills,\n      description,\n      contentHash\n    });\n  }\n}\n\nreturn [{\n  json: {\n    sourceSlug: 'serpapi-google-jobs-india',\n    status: normalizedItems.length === 0 && errors.length > 0 ? 'FAILED' : 'COMPLETED',\n    isFullSnapshot: false,\n    errorMessage: errors.length > 0 ? errors.join('; ').slice(0, 1000) : null,\n    metadata: {\n      rawCount,\n      acceptedCount: normalizedItems.length,\n      rejectedSourceCount,\n      filteredSeniorCount,\n      queriesExecuted: $input.all().length\n    },\n    items: normalizedItems.slice(0, 500)\n  }\n}];"
+      },
+      "id": "validate-normalize",
+      "name": "Validate Sources & Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.LIKELY_API_URL || 'https://likely-backend-2bhl.onrender.com/api').replace(/\\/+$/, '') + '/v1/ingestion/ingest' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Ingestion-Token",
+              "value": "={{ $env.INGESTION_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "batch-ingest",
+      "name": "Batch Ingest to Likely API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        280
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.LIKELY_API_URL || 'https://likely-backend-2bhl.onrender.com/api').replace(/\\/+$/, '') + '/v1/ingestion/heartbeat' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Ingestion-Token",
+              "value": "={{ $env.INGESTION_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workerId: 'n8n-likely-automated-ingestion', status: 'idle', sourcesChecked: 1, lastRunStatus: $json.data?.fetchRun?.status || 'COMPLETED', message: 'Created ' + ($json.data?.fetchRun?.itemsCreated ?? 0) + ', updated ' + ($json.data?.fetchRun?.itemsUpdated ?? 0) + ', skipped ' + ($json.data?.fetchRun?.itemsSkipped ?? 0) }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "heartbeat-complete",
+      "name": "Heartbeat Complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        280
+      ],
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Sync Approved Source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Execution": {
+      "main": [
+        [
+          {
+            "node": "Sync Approved Source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Approved Source": {
+      "main": [
+        [
+          {
+            "node": "Heartbeat Running",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Heartbeat Running": {
+      "main": [
+        [
+          {
+            "node": "Build India Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build India Search Queries": {
+      "main": [
+        [
+          {
+            "node": "SerpApi Google Jobs Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SerpApi Google Jobs Search": {
+      "main": [
+        [
+          {
+            "node": "Validate Sources & Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Sources & Normalize": {
+      "main": [
+        [
+          {
+            "node": "Batch Ingest to Likely API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Ingest to Likely API": {
+      "main": [
+        [
+          {
+            "node": "Heartbeat Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "active": false
+}

@@ -81,24 +81,6 @@
       }
     },
     {
-      "name": "Wellfound India Tech Roles (Wellfound)",
-      "slug": "wellfound-india",
-      "source_type": "JOB_BOARD",
-      "adapter_type": "wellfound",
-      "base_url": "https://wellfound.com/role/l/software-engineer/india",
-      "company_name": "Wellfound",
-      "company_slug": "wellfound",
-      "company_website_url": "https://wellfound.com",
-      "is_active": false,
-      "rate_limit_ms": 2500,
-      "respect_robots_txt": true,
-      "india_only": true,
-      "early_career_only": true,
-      "config": {
-        "note": "Gated by Cloudflare anti-bot challenge; disabled to avoid bypassing platform protection."
-      }
-    },
-    {
       "name": "LinkedIn Jobs India (LinkedIn)",
       "slug": "linkedin-india",
       "source_type": "JOB_BOARD",

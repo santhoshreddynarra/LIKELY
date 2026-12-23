@@ -10,6 +10,67 @@ const PLACEHOLDER_HOSTNAMES = new Set([
   "[::1]"
 ]);
 
+export const DISALLOWED_JOB_BOARD_HOSTS = [
+  "indeed.com",
+  "indeed.co.in",
+  "wellfound.com",
+  "angel.co",
+  "internshala.com",
+  "naukri.com",
+  "glassdoor.com",
+  "glassdoor.co.in",
+  "cutshort.io",
+  "instahyre.com",
+  "monster.com",
+  "monsterindia.com",
+  "foundit.in",
+  "foundit.com",
+  "shine.com",
+  "timesjobs.com",
+  "ziprecruiter.com",
+  "simplyhired.com",
+  "jooble.org",
+  "adzuna.in",
+  "adzuna.com",
+  "talent.com",
+  "unstop.com",
+  "apna.co",
+  "hirist.tech",
+  "freshersworld.com",
+  "ambitionbox.com",
+  "snaphunt.com",
+  "hirect.in",
+  "google.com",
+  "serpapi.com"
+] as const;
+
+function matchesHostOrSubdomain(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
+export function isDisallowedJobBoardUrl(
+  rawUrl: string | null | undefined
+): boolean {
+  const validUrl = sanitizeExternalJobUrl(rawUrl);
+  if (!validUrl) return true;
+  try {
+    const host = new URL(validUrl).hostname.toLowerCase();
+    return DISALLOWED_JOB_BOARD_HOSTS.some((blocked) =>
+      matchesHostOrSubdomain(host, blocked)
+    );
+  } catch {
+    return true;
+  }
+}
+
+export function isPermittedFinalJobUrl(
+  rawUrl: string | null | undefined
+): boolean {
+  const validUrl = sanitizeExternalJobUrl(rawUrl);
+  if (!validUrl) return false;
+  return !isDisallowedJobBoardUrl(validUrl);
+}
+
 function isDisallowedHost(hostname: string): boolean {
   const lower = hostname.trim().toLowerCase();
   if (!lower) return true;
@@ -111,6 +172,9 @@ export function detectSourcePlatform(
       ) {
         return "Greenhouse";
       }
+      if (host.endsWith(".myworkdayjobs.com")) {
+        return "Workday";
+      }
       if (host === "jobs.lever.co" || host.endsWith(".lever.co")) {
         return "Lever";
       }
@@ -132,11 +196,16 @@ export function detectSourcePlatform(
   switch ((adapterType ?? "").toLowerCase()) {
     case "greenhouse":
       return "Greenhouse";
+    case "workday":
+      return "Workday";
+    case "linkedin":
+      return "LinkedIn";
     case "lever":
       return "Lever";
     case "ashby":
       return "Ashby";
     case "generic_careers":
+    case "company_careers":
       return "Company Website";
     default:
       return null;

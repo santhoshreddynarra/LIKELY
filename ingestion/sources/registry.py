@@ -10,19 +10,21 @@ from ingestion.sources.generic_careers import GenericCareersAdapter
 from ingestion.sources.greenhouse import GreenhouseAdapter
 from ingestion.sources.lever import LeverAdapter
 from ingestion.sources.linkedin import LinkedInAdapter
-from ingestion.sources.wellfound import WellfoundAdapter
+from ingestion.sources.serpapi_google_jobs import SerpApiGoogleJobsAdapter
 from ingestion.sources.workday import WorkdayAdapter
 from ingestion.utils.http_client import HtmlRenderer, RespectfulHttpClient
 
-# Strict 5-source allowlist: LinkedIn, Company Career Pages, Wellfound, Greenhouse, Workday
+# Strict Final Job Source Policy: ONLY Official company career portals (direct or ATS)
+# and LinkedIn Jobs. SerpApi Google Jobs is permitted strictly as a discovery mechanism
+# whose outputs must resolve to LinkedIn Jobs or an official company career portal.
 APPROVED_SOURCE_ADAPTERS: frozenset[str] = frozenset(
     {
         "greenhouse",
         "workday",
-        "wellfound",
         "linkedin",
         "generic_careers",
         "company_careers",
+        "serpapi_google_jobs",
     }
 )
 
@@ -71,8 +73,8 @@ def build_adapters(
     return {
         "greenhouse": GreenhouseAdapter(http_client),
         "workday": WorkdayAdapter(http_client),
-        "wellfound": WellfoundAdapter(http_client),
         "linkedin": LinkedInAdapter(http_client),
         "generic_careers": company_careers,
         "company_careers": company_careers,
+        "serpapi_google_jobs": SerpApiGoogleJobsAdapter(http_client),
     }

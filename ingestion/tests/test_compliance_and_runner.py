@@ -20,11 +20,12 @@ def test_source_registry_loads_verified_indian_company_sources():
         "groww-greenhouse",
         "zerodha-careers",
         "nvidia-workday",
-        "wellfound-india",
         "linkedin-india",
     }.issubset(slugs)
+    assert "wellfound-india" not in slugs
+    assert "wellfound" not in APPROVED_SOURCE_ADAPTERS
     assert adapters.issubset(APPROVED_SOURCE_ADAPTERS)
-    assert {"greenhouse", "workday", "wellfound", "linkedin", "generic_careers"} == adapters
+    assert {"greenhouse", "workday", "linkedin", "generic_careers"} == adapters
 
 
 def test_http_client_respects_robots_txt_and_refuses_access_bypass():

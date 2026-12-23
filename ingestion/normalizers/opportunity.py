@@ -19,6 +19,10 @@ from ingestion.parsers.base import (
     strip_html_tags,
 )
 from ingestion.sources.base import RawOpportunity
+from ingestion.sources.policy import (
+    classify_final_source,
+    is_permitted_final_job_url,
+)
 
 INR_RANGE_RE = re.compile(
     r"(?:₹|rs\.?|inr)\s*([\d,]+)(?:\s*[-–to]+\s*(?:₹|rs\.?|inr)?\s*([\d,]+))?",
@@ -98,6 +102,8 @@ class NormalizedOpportunity:
     canonical_url: str
     source_url: str | None = None
     source_platform: str | None = None
+    source_type: str | None = None
+    source_name: str | None = None
     posted_at: str | None = None
     deadline_at: str | None = None
     eligibility_notes: str | None = None
@@ -106,6 +112,7 @@ class NormalizedOpportunity:
     def to_api_dict(self) -> dict[str, Any]:
         return {
             "externalId": self.external_id,
+            "externalJobId": self.external_id,
             "slug": self.slug,
             "title": self.title,
             "companyName": self.company_name,
@@ -114,8 +121,11 @@ class NormalizedOpportunity:
             "canonicalUrl": self.canonical_url,
             "applyUrl": self.apply_url,
             "applicationUrl": self.apply_url,
+            "originalApplicationUrl": self.apply_url,
             "sourceUrl": self.source_url or self.canonical_url,
             "sourcePlatform": self.source_platform,
+            "sourceType": self.source_type,
+            "sourceName": self.source_name or self.source_platform,
             "opportunityType": self.opportunity_type,
             "workMode": self.work_mode,
             "location": self.location,
@@ -265,7 +275,12 @@ def normalize_opportunity(raw: RawOpportunity) -> NormalizedOpportunity | None:
     if not clean_title or not clean_company:
         return None
 
-    if not _is_valid_external_url(raw.canonical_url) or not _is_valid_external_url(raw.apply_url):
+    if (
+        not _is_valid_external_url(raw.canonical_url)
+        or not _is_valid_external_url(raw.apply_url)
+        or not is_permitted_final_job_url(raw.apply_url)
+        or not is_permitted_final_job_url(raw.source_url or raw.canonical_url)
+    ):
         return None
 
     if _is_expired_iso(raw.deadline_at_iso):
@@ -307,6 +322,12 @@ def normalize_opportunity(raw: RawOpportunity) -> NormalizedOpportunity | None:
     slug = _slugify(f"{clean_title}-{clean_company}-{raw.external_id}")
     canonical_url = normalize_canonical_url(raw.canonical_url)
 
+    source_type, source_name = classify_final_source(
+        raw.apply_url,
+        explicit_source_type=raw.source_type,
+        explicit_source_name=raw.source_name or raw.source_platform,
+    )
+
     normalized = NormalizedOpportunity(
         external_id=raw.external_id,
         source_slug=raw.source_slug,
@@ -333,7 +354,9 @@ def normalize_opportunity(raw: RawOpportunity) -> NormalizedOpportunity | None:
         apply_url=raw.apply_url.strip(),
         canonical_url=canonical_url,
         source_url=normalize_canonical_url(raw.source_url) if _is_valid_external_url(raw.source_url) else canonical_url,
-        source_platform=raw.source_platform,
+        source_platform=raw.source_platform or source_name,
+        source_type=source_type,
+        source_name=source_name,
         posted_at=raw.posted_at_iso,
         deadline_at=raw.deadline_at_iso,
         eligibility_notes=raw.eligibility_text,

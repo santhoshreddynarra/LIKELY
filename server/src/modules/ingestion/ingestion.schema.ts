@@ -3,10 +3,10 @@ import { z } from "zod";
 export const APPROVED_EXTERNAL_ADAPTERS = [
   "greenhouse",
   "workday",
-  "wellfound",
   "linkedin",
   "generic_careers",
-  "company_careers"
+  "company_careers",
+  "serpapi_google_jobs"
 ] as const;
 
 export const sourceDefinitionSchema = z.object({
@@ -27,6 +27,7 @@ export const syncSourcesBodySchema = z.object({
 
 export const normalizedJobInputSchema = z.object({
   externalId: z.string().trim().min(1).max(160),
+  externalJobId: z.string().trim().min(1).max(160).nullable().optional(),
   slug: z.string().trim().min(1).max(140),
   title: z.string().trim().min(1).max(200),
   companyName: z.string().trim().min(1).max(160),
@@ -35,8 +36,11 @@ export const normalizedJobInputSchema = z.object({
   canonicalUrl: z.string().trim().url().max(500),
   applyUrl: z.string().trim().url().max(500),
   applicationUrl: z.string().trim().url().max(500).nullable().optional(),
+  originalApplicationUrl: z.string().trim().url().max(500).nullable().optional(),
   sourceUrl: z.string().trim().url().max(500).nullable().optional(),
   sourcePlatform: z.string().trim().max(80).nullable().optional(),
+  sourceType: z.string().trim().max(60).nullable().optional(),
+  sourceName: z.string().trim().max(160).nullable().optional(),
   opportunityType: z.enum(["INTERNSHIP", "FRESHER_JOB"]),
   workMode: z.enum(["ONSITE", "HYBRID", "REMOTE"]),
   location: z.string().trim().min(1).max(200),

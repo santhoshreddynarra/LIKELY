@@ -151,8 +151,12 @@ export interface JobSummary {
   eligibilityNotes: string | null;
   applyUrl: string;
   applicationUrl?: string | null;
+  originalApplicationUrl?: string | null;
   sourceUrl?: string | null;
   sourcePlatform?: string | null;
+  sourceType?: SourceType | null;
+  sourceName?: string | null;
+  externalJobId?: string | null;
   deadlineAt: string | null;
   postedAt: string | null;
   createdAt?: string;

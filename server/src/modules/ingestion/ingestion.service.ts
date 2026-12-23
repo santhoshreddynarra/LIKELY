@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import {
   detectSourcePlatform,
+  isPermittedFinalJobUrl,
   resolveJobExternalApplicationUrl,
   sanitizeExternalJobUrl,
   type FetchRunSummary,
@@ -433,6 +434,7 @@ export async function processIngestionBatch(
         );
 
       const validAppUrl =
+        sanitizeExternalJobUrl(rawItem.originalApplicationUrl) ??
         sanitizeExternalJobUrl(rawItem.applicationUrl) ??
         sanitizeExternalJobUrl(rawItem.applyUrl);
       const validSrcUrl =
@@ -446,6 +448,8 @@ export async function processIngestionBatch(
         !rawItem.companyName.trim() ||
         !validAppUrl ||
         !validSrcUrl ||
+        !isPermittedFinalJobUrl(validAppUrl) ||
+        !isPermittedFinalJobUrl(validSrcUrl) ||
         isAlreadyExpired
       ) {
         itemsSkipped += 1;
