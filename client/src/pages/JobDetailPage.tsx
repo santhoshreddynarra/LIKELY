@@ -224,6 +224,14 @@ export function JobDetailPage() {
                           {formatDeadline(job.deadlineAt)}
                         </strong>
                       </span>
+                      <span>
+                        Verification:{" "}
+                        <strong className="font-medium text-ink">
+                          {job.verificationStatus === "LIVE_VERIFIED"
+                            ? `Live verified${job.lastVerifiedAt ? ` (${formatPostedDate(job.lastVerifiedAt)})` : ""}`
+                            : "Not recently verified"}
+                        </strong>
+                      </span>
                     </div>
                   </div>
 

@@ -74,6 +74,11 @@ export function OpportunityCard({
               <Badge variant={isInternship ? "accent" : "neutral"}>
                 {isInternship ? "Internship" : "Full-time / Fresher"}
               </Badge>
+              {job.verificationStatus === "LIVE_VERIFIED" ? (
+                <Badge variant="success">Verified</Badge>
+              ) : job.verificationStatus === "INDEXED" ? (
+                <Badge variant="neutral">Not recently verified</Badge>
+              ) : null}
 
               {onToggleSave ? (
                 <button

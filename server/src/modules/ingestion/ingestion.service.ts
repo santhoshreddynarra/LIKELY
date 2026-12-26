@@ -14,6 +14,7 @@ import { getPrismaClient } from "../../config/prisma";
 import { AppError, NotFoundError } from "../../utils/appError";
 import { enqueueIngestedJobsForAlerts } from "../alerts/alerts.queue";
 import { recalculateMatchesForJobs } from "../matching/matching.service";
+import { getNativeWorkerStatus } from "./ingestion.worker";
 import {
   APPROVED_EXTERNAL_ADAPTERS,
   type IngestBatchBody,
@@ -495,6 +496,10 @@ export async function processIngestionBatch(
             eligibilityNotes: rawItem.eligibilityNotes ?? null,
             contentHash,
             lastSeenAt: now,
+            lastVerifiedAt: rawItem.lastVerifiedAt
+              ? new Date(rawItem.lastVerifiedAt)
+              : null,
+            verificationStatus: rawItem.verificationStatus ?? "INDEXED",
             missingRunCount: 0,
             postedAt: rawItem.postedAt ? new Date(rawItem.postedAt) : now,
             deadlineAt: rawItem.deadlineAt
@@ -531,6 +536,12 @@ export async function processIngestionBatch(
           where: { id: existingJob.id },
           data: {
             lastSeenAt: now,
+            ...(rawItem.lastVerifiedAt
+              ? { lastVerifiedAt: new Date(rawItem.lastVerifiedAt) }
+              : {}),
+            ...(rawItem.verificationStatus
+              ? { verificationStatus: rawItem.verificationStatus }
+              : {}),
             missingRunCount: 0
           }
         });
@@ -866,6 +877,8 @@ export async function getLiveIngestionStats(): Promise<IngestionLiveStats> {
       lastSuccessAt: s.lastSuccessAt ? s.lastSuccessAt.toISOString() : null
     }));
 
+  const nativeWorker = await getNativeWorkerStatus();
+
   return {
     openVerifiedJobs,
     openInternships,
@@ -874,6 +887,7 @@ export async function getLiveIngestionStats(): Promise<IngestionLiveStats> {
     jobsDiscoveredToday,
     expiredOrClosedJobs,
     lastSuccessfulSyncAt,
-    sourceErrors
+    sourceErrors,
+    nativeWorker
   };
 }

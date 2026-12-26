@@ -292,18 +292,18 @@ describe("Ingestion backend integration", () => {
     const app = createApp();
     const prisma = getPrismaClient();
 
-    // 1. Reject unapproved adapters such as lever or naukri
+    // 1. Reject unapproved adapters such as naukri or indeed
     const unapprovedSync = await request(app)
       .post("/api/v1/ingestion/sources/sync")
       .set("X-Ingestion-Token", TEST_TOKEN)
       .send({
         sources: [
           {
-            name: "Unapproved Lever",
-            slug: `unapproved-lever-${Date.now()}`,
-            sourceType: "ATS_FEED",
-            adapterType: "lever",
-            baseUrl: "https://api.lever.co/v0/postings/example",
+            name: "Unapproved Naukri",
+            slug: `unapproved-naukri-${Date.now()}`,
+            sourceType: "JOB_BOARD",
+            adapterType: "naukri",
+            baseUrl: "https://www.naukri.com/jobs",
             companyName: "Example Co",
             companySlug: `example-co-${Date.now()}`
           }

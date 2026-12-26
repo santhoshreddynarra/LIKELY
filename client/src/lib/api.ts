@@ -578,3 +578,13 @@ export async function fetchAdminAuditLogs(params?: {
     meta: response.data.meta
   };
 }
+
+export async function triggerAdminIngestion(): Promise<{
+  executed: boolean;
+  reason?: string;
+}> {
+  const response = await apiClient.post<
+    ApiSuccessResponse<{ executed: boolean; reason?: string }>
+  >("/v1/admin/ingestion/trigger");
+  return response.data.data;
+}

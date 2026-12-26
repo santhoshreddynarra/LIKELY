@@ -41,12 +41,17 @@ export type JobWithRelations = Prisma.JobGetPayload<{
   include: typeof jobInclude;
 }>;
 
-export type SerializableJob = Prisma.JobGetPayload<{
-  include: {
-    company: typeof jobInclude.company;
-    skills: typeof jobInclude.skills;
-  };
-}> & {
+export type SerializableJob = Omit<
+  Prisma.JobGetPayload<{
+    include: {
+      company: typeof jobInclude.company;
+      skills: typeof jobInclude.skills;
+    };
+  }>,
+  "lastVerifiedAt" | "verificationStatus"
+> & {
+  lastVerifiedAt?: Date | null;
+  verificationStatus?: string | null;
   source?: {
     name: string;
     adapterType: string;
@@ -102,6 +107,10 @@ export function serializeJob(
     sourceType: (job.source?.sourceType as JobSummary["sourceType"]) ?? null,
     sourceName: job.source?.name ?? sourcePlatform ?? null,
     externalJobId: job.externalId ?? null,
+    lastVerifiedAt: job.lastVerifiedAt ? job.lastVerifiedAt.toISOString() : null,
+    verificationStatus:
+      (job.verificationStatus as JobSummary["verificationStatus"]) ?? "INDEXED",
+    experienceText: job.eligibilityNotes ?? null,
     deadlineAt: job.deadlineAt ? job.deadlineAt.toISOString() : null,
     postedAt: job.postedAt ? job.postedAt.toISOString() : null,
     createdAt: job.createdAt.toISOString(),

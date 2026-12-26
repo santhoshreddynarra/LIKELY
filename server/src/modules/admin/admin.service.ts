@@ -22,6 +22,10 @@ import { AppError, NotFoundError } from "../../utils/appError";
 import { isNotificationWorkerRunning } from "../alerts/alerts.queue";
 import { defaultCheckRedis } from "../health/health.service";
 import { getLiveIngestionStats } from "../ingestion/ingestion.service";
+import {
+  getNativeWorkerStatus,
+  runNativeIngestionCycle
+} from "../ingestion/ingestion.worker";
 import { recalculateMatchesForJobs } from "../matching/matching.service";
 import { redactSensitiveJson } from "./admin.sanitizer";
 import type {
@@ -839,5 +843,31 @@ export async function listAdminAuditLogs(query: ListAdminAuditLogsQuery): Promis
       total,
       totalPages: Math.max(1, Math.ceil(total / query.limit))
     }
+  };
+}
+
+export async function triggerAdminRapidApiIngestion(adminUserId: string) {
+  const result = await runNativeIngestionCycle({
+    triggeredBy: adminUserId
+  });
+  const workerStatus = await getNativeWorkerStatus();
+  const prisma = getPrismaClient();
+
+  await prisma.adminAuditLog.create({
+    data: {
+      adminUserId,
+      action: "TRIGGER_INGESTION",
+      targetType: "INGESTION_WORKER",
+      targetId: "node-native-rapidapi-worker",
+      summary: result.executed
+        ? `Triggered RapidAPI Career Site Jobs ingestion (discovered=${result.stats?.discovered ?? 0}, created=${result.stats?.created ?? 0}, updated=${result.stats?.updated ?? 0})`
+        : `Manual RapidAPI ingestion skipped: ${result.reason ?? "unavailable"}`,
+      newState: (result.stats ?? { reason: result.reason }) as Prisma.InputJsonValue
+    }
+  });
+
+  return {
+    ...result,
+    workerStatus
   };
 }

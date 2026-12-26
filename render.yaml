@@ -51,6 +51,16 @@ services:
         generateValue: true
       - key: INGESTION_API_KEY
         generateValue: true
+      - key: RAPIDAPI_KEY
+        sync: false
+      - key: RAPIDAPI_HOST
+        value: company-career-sites-jobs-api1.p.rapidapi.com
+      - key: RAPIDAPI_ENDPOINT
+        value: /api/public/v1/jobs
+      - key: INGESTION_ENABLED
+        value: "true"
+      - key: INGESTION_INTERVAL_MINUTES
+        value: "360"
       - key: CORS_ORIGINS
         sync: false
       - key: SOCKET_CORS_ORIGIN

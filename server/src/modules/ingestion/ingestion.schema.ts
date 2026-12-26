@@ -2,11 +2,13 @@ import { z } from "zod";
 
 export const APPROVED_EXTERNAL_ADAPTERS = [
   "greenhouse",
+  "lever",
+  "ashby",
   "workday",
   "linkedin",
   "generic_careers",
   "company_careers",
-  "serpapi_google_jobs"
+  "rapidapi_career_site"
 ] as const;
 
 export const sourceDefinitionSchema = z.object({
@@ -60,6 +62,10 @@ export const normalizedJobInputSchema = z.object({
   eligibilityNotes: z.string().trim().max(4000).nullable().optional(),
   postedAt: z.string().datetime({ offset: true }).nullable().optional(),
   deadlineAt: z.string().datetime({ offset: true }).nullable().optional(),
+  lastVerifiedAt: z.string().datetime({ offset: true }).nullable().optional(),
+  verificationStatus: z
+    .enum(["LIVE_VERIFIED", "INDEXED", "UNVERIFIED", "CLOSED"])
+    .optional(),
   contentHash: z.string().trim().max(128).optional()
 });
 

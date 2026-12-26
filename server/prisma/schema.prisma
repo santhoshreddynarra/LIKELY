@@ -262,9 +262,11 @@ model Job {
   eligibleGradYears Int[]           @default([])
   description       String          @db.Text
   eligibilityNotes  String?         @db.Text
-  contentHash       String?
-  lastSeenAt        DateTime?
-  missingRunCount   Int             @default(0)
+  contentHash        String?
+  lastSeenAt         DateTime?
+  lastVerifiedAt     DateTime?
+  verificationStatus String          @default("INDEXED")
+  missingRunCount    Int             @default(0)
   needsReview       Boolean         @default(false)
   reviewReason      String?         @db.Text
   flaggedAt         DateTime?

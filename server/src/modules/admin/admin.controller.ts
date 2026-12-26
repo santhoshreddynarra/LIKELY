@@ -19,6 +19,7 @@ import {
   listAdminSources,
   retryAdminSource,
   reviewAdminJob,
+  triggerAdminRapidApiIngestion,
   updateAdminSource
 } from "./admin.service";
 
@@ -110,4 +111,13 @@ export async function listAdminAuditLogsController(
   const { query } = getValidated<unknown, ListAdminAuditLogsQuery>(res);
   const { items, meta } = await listAdminAuditLogs(query);
   return sendSuccess(res, items, 200, meta);
+}
+
+export async function triggerAdminIngestionController(
+  _req: Request,
+  res: Response
+): Promise<Response> {
+  const adminUser = getAuthUser(res);
+  const result = await triggerAdminRapidApiIngestion(adminUser.id);
+  return sendSuccess(res, result, 200);
 }

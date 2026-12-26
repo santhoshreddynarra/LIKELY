@@ -8,6 +8,10 @@ import {
   closeNotificationWorker,
   startNotificationWorker
 } from "./modules/alerts/alerts.queue";
+import {
+  startNativeIngestionWorker,
+  stopNativeIngestionWorker
+} from "./modules/ingestion/ingestion.worker";
 import { closeAllQueues } from "./services/queue";
 import { closeSocketServer, initializeSocketServer } from "./services/socket";
 
@@ -19,6 +23,7 @@ async function bootstrap(): Promise<void> {
 
   initializeSocketServer(httpServer);
   startNotificationWorker();
+  startNativeIngestionWorker();
 
   const prisma = getPrismaClient();
   try {
@@ -44,6 +49,7 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, "Shutting down Likely API gracefully");
+    stopNativeIngestionWorker();
     httpServer.close(async () => {
       await Promise.all([
         closeSocketServer(),

@@ -91,12 +91,17 @@ export async function getWorkerMonitorStatus(): Promise<HealthWorkerCheck> {
   }
 
   if (!storedHeartbeat) {
+    const message = !env.ingestionEnabled
+      ? "Native ingestion worker disabled (INGESTION_ENABLED=false)"
+      : !env.RAPIDAPI_KEY
+        ? "Ingestion worker waiting for RAPIDAPI_KEY configuration"
+        : "No external ingestion worker heartbeat recorded yet";
     return {
       status: "not_configured",
       activeFetchRuns,
       lastHeartbeatAt: null,
       notificationWorkerRunning,
-      message: "No external ingestion worker heartbeat recorded yet"
+      message
     };
   }
 

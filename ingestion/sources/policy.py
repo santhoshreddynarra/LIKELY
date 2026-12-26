@@ -46,7 +46,6 @@ DISALLOWED_JOB_BOARD_HOSTS: tuple[str, ...] = (
     "snaphunt.com",
     "hirect.in",
     "google.com",
-    "serpapi.com",
 )
 
 

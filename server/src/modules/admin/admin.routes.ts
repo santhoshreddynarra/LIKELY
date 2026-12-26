@@ -10,6 +10,7 @@ import {
   listAdminSourcesController,
   retryAdminSourceController,
   reviewAdminJobController,
+  triggerAdminIngestionController,
   updateAdminSourceController
 } from "./admin.controller";
 import {
@@ -74,6 +75,8 @@ export function createAdminRouter(): Router {
     validateRequest({ query: listAdminAuditLogsQuerySchema }),
     listAdminAuditLogsController
   );
+
+  router.post("/ingestion/trigger", triggerAdminIngestionController);
 
   return router;
 }

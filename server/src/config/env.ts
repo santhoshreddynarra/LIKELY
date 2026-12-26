@@ -39,6 +39,25 @@ const envSchema = z.object({
   SENTRY_DSN: z.string().url().optional().or(z.literal("")),
   WORKER_HEARTBEAT_TTL_SECONDS: z.coerce.number().int().min(30).max(86400).default(21600),
   INGESTION_API_KEY: z.string().min(16).optional().or(z.literal("")),
+  RAPIDAPI_KEY: z.string().optional().or(z.literal("")),
+  RAPIDAPI_HOST: z
+    .string()
+    .trim()
+    .default("company-career-sites-jobs-api1.p.rapidapi.com"),
+  RAPIDAPI_ENDPOINT: z
+    .string()
+    .trim()
+    .default("/api/public/v1/jobs"),
+  INGESTION_ENABLED: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((val) => (val === undefined ? undefined : val === "true")),
+  INGESTION_INTERVAL_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(5)
+    .max(10080)
+    .default(360),
   STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_ROOT: z.string().default("./.storage/resumes"),
   RESUME_MAX_SIZE_MB: z.coerce.number().int().min(1).max(25).default(5),
@@ -62,12 +81,16 @@ const envSchema = z.object({
 
 export type AppEnv = Omit<
   z.infer<typeof envSchema>,
-  "COOKIE_SECURE" | "COOKIE_SAME_SITE" | "RATE_LIMIT_ENABLED"
+  | "COOKIE_SECURE"
+  | "COOKIE_SAME_SITE"
+  | "RATE_LIMIT_ENABLED"
+  | "INGESTION_ENABLED"
 > & {
   corsOriginsList: string[];
   cookieSecure: boolean;
   cookieSameSite: "lax" | "strict" | "none";
   rateLimitEnabled: boolean;
+  ingestionEnabled: boolean;
 };
 
 export const KNOWN_VERCEL_PRODUCTION_ORIGINS = [
@@ -111,6 +134,9 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
   const rateLimitEnabled =
     parsed.data.RATE_LIMIT_ENABLED ?? parsed.data.NODE_ENV !== "test";
 
+  const ingestionEnabled =
+    parsed.data.INGESTION_ENABLED ?? parsed.data.NODE_ENV !== "test";
+
   return {
     NODE_ENV: parsed.data.NODE_ENV,
     PORT: parsed.data.PORT,
@@ -132,6 +158,13 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     SENTRY_DSN: parsed.data.SENTRY_DSN || undefined,
     WORKER_HEARTBEAT_TTL_SECONDS: parsed.data.WORKER_HEARTBEAT_TTL_SECONDS,
     INGESTION_API_KEY: parsed.data.INGESTION_API_KEY || undefined,
+    RAPIDAPI_KEY: parsed.data.RAPIDAPI_KEY || undefined,
+    RAPIDAPI_HOST: parsed.data.RAPIDAPI_HOST,
+    RAPIDAPI_ENDPOINT: parsed.data.RAPIDAPI_ENDPOINT.startsWith("/")
+      ? parsed.data.RAPIDAPI_ENDPOINT
+      : `/${parsed.data.RAPIDAPI_ENDPOINT}`,
+    INGESTION_INTERVAL_MINUTES: parsed.data.INGESTION_INTERVAL_MINUTES,
+    ingestionEnabled,
     STORAGE_PROVIDER: parsed.data.STORAGE_PROVIDER,
     STORAGE_LOCAL_ROOT: parsed.data.STORAGE_LOCAL_ROOT,
     RESUME_MAX_SIZE_MB: parsed.data.RESUME_MAX_SIZE_MB,

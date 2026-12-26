@@ -10,13 +10,11 @@ from ingestion.sources.generic_careers import GenericCareersAdapter
 from ingestion.sources.greenhouse import GreenhouseAdapter
 from ingestion.sources.lever import LeverAdapter
 from ingestion.sources.linkedin import LinkedInAdapter
-from ingestion.sources.serpapi_google_jobs import SerpApiGoogleJobsAdapter
 from ingestion.sources.workday import WorkdayAdapter
 from ingestion.utils.http_client import HtmlRenderer, RespectfulHttpClient
 
-# Strict Final Job Source Policy: ONLY Official company career portals (direct or ATS)
-# and LinkedIn Jobs. SerpApi Google Jobs is permitted strictly as a discovery mechanism
-# whose outputs must resolve to LinkedIn Jobs or an official company career portal.
+# Strict Official Source Policy: ONLY Official company career portals (direct or ATS)
+# and permitted LinkedIn Jobs listings.
 APPROVED_SOURCE_ADAPTERS: frozenset[str] = frozenset(
     {
         "greenhouse",
@@ -24,7 +22,6 @@ APPROVED_SOURCE_ADAPTERS: frozenset[str] = frozenset(
         "linkedin",
         "generic_careers",
         "company_careers",
-        "serpapi_google_jobs",
     }
 )
 
@@ -76,5 +73,4 @@ def build_adapters(
         "linkedin": LinkedInAdapter(http_client),
         "generic_careers": company_careers,
         "company_careers": company_careers,
-        "serpapi_google_jobs": SerpApiGoogleJobsAdapter(http_client),
     }

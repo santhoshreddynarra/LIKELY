@@ -53,6 +53,7 @@ import {
   fetchAdminOverview,
   fetchAdminSources,
   retryAdminSource,
+  triggerAdminIngestion,
   reviewAdminJob,
   updateAdminSource
 } from "@/lib/api";
@@ -418,17 +419,50 @@ export function AdminDashboardPage() {
                         Live Ingestion Statistics
                       </CardTitle>
                       <CardDescription>
-                        Distinct verified open opportunities across approved
-                        sources (LinkedIn, Company Careers, Wellfound,
-                        Greenhouse, Workday).
+                        Distinct open opportunities across approved official
+                        sources (Official Career Portals, Greenhouse, Lever,
+                        Ashby, Workday, and LinkedIn Jobs).
                       </CardDescription>
                     </div>
-                    <Badge variant="accent">
-                      Last Sync:{" "}
-                      {formatDateTime(
-                        overview.liveIngestionStats.lastSuccessfulSyncAt
-                      )}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="accent">
+                        Last Sync:{" "}
+                        {formatDateTime(
+                          overview.liveIngestionStats.lastSuccessfulSyncAt
+                        )}
+                      </Badge>
+                      {overview.liveIngestionStats.nativeWorker ? (
+                        <Badge variant="neutral">
+                          Next Sync:{" "}
+                          {formatDateTime(
+                            overview.liveIngestionStats.nativeWorker
+                              .nextScheduledSyncAt
+                          )}
+                        </Badge>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          void triggerAdminIngestion().then((res) => {
+                            notify({
+                              title: res.executed
+                                ? "Ingestion completed"
+                                : "Ingestion skipped",
+                              description:
+                                res.reason ??
+                                "RapidAPI Career Site Jobs sync finished.",
+                              variant: res.executed ? "success" : "info"
+                            });
+                            void queryClient.invalidateQueries({
+                              queryKey: ["admin", "overview"]
+                            });
+                          });
+                        }}
+                      >
+                        Run Ingestion Now
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -484,11 +518,6 @@ export function AdminDashboardPage() {
                           value:
                             overview.liveIngestionStats.countsBySource
                               .companyCareers
-                        },
-                        {
-                          label: "Wellfound",
-                          value:
-                            overview.liveIngestionStats.countsBySource.wellfound
                         },
                         {
                           label: "Greenhouse",

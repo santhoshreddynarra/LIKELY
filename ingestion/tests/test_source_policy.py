@@ -25,7 +25,6 @@ from ingestion.sources.registry import APPROVED_SOURCE_ADAPTERS
         "https://www.instahyre.com/job-123",
         "https://www.foundit.in/job/123",
         "https://www.google.com/search?q=jobs",
-        "https://serpapi.com/search.json?engine=google_jobs",
     ],
 )
 def test_disallowed_job_boards_and_aggregators_are_rejected(disallowed_url: str):

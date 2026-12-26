@@ -205,6 +205,27 @@ python -m pytest ingestion/tests -v
 
 ---
 
+## Native RapidAPI Job Ingestion & Render Deployment
+
+Likely runs a native Node.js ingestion worker (`server/src/modules/ingestion/ingestion.worker.ts`) inside the backend process using the **RapidAPI Career Site Jobs API** (`GET /api/public/v1/jobs`).
+
+- **Schedule**: Every `INGESTION_INTERVAL_MINUTES` (default `360` minutes / 6 hours), coordinated across instances via a PostgreSQL advisory lock (`pg_try_advisory_lock`). Redis is not required.
+- **Strict Official Source Policy**: Only official company career portals (including Greenhouse, Lever, Ashby, Workday) and permitted LinkedIn Jobs listings are accepted. Third-party aggregators and URL shorteners are rejected.
+- **Verification**: Stores `lastVerifiedAt` and `verificationStatus` (`LIVE_VERIFIED` vs `INDEXED`) separately from `lastSeenAt`.
+- **Admin Trigger**: `POST /api/v1/admin/ingestion/trigger` (ADMIN role required).
+
+Required Render backend environment variables:
+- `RAPIDAPI_KEY` (server-side secret)
+- `RAPIDAPI_HOST=job-posting-feed-api.p.rapidapi.com`
+- `INGESTION_ENABLED=true`
+- `INGESTION_INTERVAL_MINUTES=360`
+
+Render Build & Start commands:
+- **Build Command**: `npm ci && npm run build --workspace=shared && npm run db:generate --workspace=server && npm run build --workspace=server`
+- **Start Command**: `npm run start:migrate --workspace=server`
+
+---
+
 ## Documentation
 
 - [Architecture Overview](./docs/architecture.md)

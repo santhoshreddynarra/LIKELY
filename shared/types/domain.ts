@@ -127,6 +127,12 @@ export interface JobSkillSummary {
   isRequired: boolean;
 }
 
+export type JobVerificationStatus =
+  | "LIVE_VERIFIED"
+  | "INDEXED"
+  | "UNVERIFIED"
+  | "CLOSED";
+
 export interface JobSummary {
   id: string;
   title: string;
@@ -157,6 +163,9 @@ export interface JobSummary {
   sourceType?: SourceType | null;
   sourceName?: string | null;
   externalJobId?: string | null;
+  lastVerifiedAt?: string | null;
+  verificationStatus?: JobVerificationStatus;
+  experienceText?: string | null;
   deadlineAt: string | null;
   postedAt: string | null;
   createdAt?: string;
@@ -794,6 +803,28 @@ export interface IngestionSourceErrorSummary {
   lastSuccessAt: string | null;
 }
 
+export interface NativeWorkerStatusSummary {
+  enabled: boolean;
+  status: "idle" | "running" | "error" | "disabled";
+  intervalMinutes: number;
+  lastSyncAt: string | null;
+  lastFailedSyncAt: string | null;
+  nextScheduledSyncAt: string | null;
+  lastErrorMessage: string | null;
+  totalDiscovered: number;
+  totalIngested: number;
+  failedRequests: number;
+  verifiedJobsCount: number;
+  indexedJobsCount: number;
+  lastRunStats: {
+    discovered: number;
+    accepted: number;
+    rejected: number;
+    created: number;
+    updated: number;
+  } | null;
+}
+
 export interface IngestionLiveStats {
   openVerifiedJobs: number;
   openInternships: number;
@@ -803,6 +834,7 @@ export interface IngestionLiveStats {
   expiredOrClosedJobs: number;
   lastSuccessfulSyncAt: string | null;
   sourceErrors: IngestionSourceErrorSummary[];
+  nativeWorker?: NativeWorkerStatusSummary;
 }
 
 export interface AdminOverviewStats {

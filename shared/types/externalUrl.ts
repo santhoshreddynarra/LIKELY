@@ -41,7 +41,17 @@ export const DISALLOWED_JOB_BOARD_HOSTS = [
   "snaphunt.com",
   "hirect.in",
   "google.com",
-  "serpapi.com"
+  "rapidapi.com",
+  "bit.ly",
+  "tinyurl.com",
+  "t.co",
+  "goo.gl",
+  "ow.ly",
+  "is.gd",
+  "buff.ly",
+  "rb.gy",
+  "shorturl.at",
+  "cutt.ly"
 ] as const;
 
 function matchesHostOrSubdomain(hostname: string, domain: string): boolean {
@@ -68,7 +78,57 @@ export function isPermittedFinalJobUrl(
 ): boolean {
   const validUrl = sanitizeExternalJobUrl(rawUrl);
   if (!validUrl) return false;
-  return !isDisallowedJobBoardUrl(validUrl);
+  if (isDisallowedJobBoardUrl(validUrl)) return false;
+  try {
+    const parsed = new URL(validUrl);
+    const host = parsed.hostname.toLowerCase();
+    if (matchesHostOrSubdomain(host, "linkedin.com")) {
+      return parsed.pathname.toLowerCase().includes("/jobs");
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const PROTECTED_ATS_AND_PORTAL_DOMAINS = [
+  "greenhouse.io",
+  "lever.co",
+  "ashbyhq.com",
+  "myworkdayjobs.com",
+  "linkedin.com"
+] as const;
+
+function isPrivateOrLookalikeHost(hostname: string): boolean {
+  if (hostname.split(".").some((label) => label.startsWith("xn--"))) {
+    return true;
+  }
+  for (const protectedDomain of PROTECTED_ATS_AND_PORTAL_DOMAINS) {
+    if (
+      hostname.includes(protectedDomain) &&
+      !matchesHostOrSubdomain(hostname, protectedDomain)
+    ) {
+      return true;
+    }
+  }
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) {
+    const parts = hostname.split(".").map(Number);
+    const [a = 0, b = 0] = parts;
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return true;
+    }
+  }
+  if (hostname.startsWith("[") || hostname.includes(":")) {
+    return true;
+  }
+  return false;
 }
 
 function isDisallowedHost(hostname: string): boolean {
@@ -83,7 +143,7 @@ function isDisallowedHost(hostname: string): boolean {
   ) {
     return true;
   }
-  return false;
+  return isPrivateOrLookalikeHost(lower);
 }
 
 export function isValidExternalJobUrl(
@@ -96,6 +156,9 @@ export function isValidExternalJobUrl(
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+    if (parsed.username || parsed.password) {
       return false;
     }
     return !isDisallowedHost(parsed.hostname);

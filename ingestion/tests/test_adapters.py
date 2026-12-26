@@ -11,7 +11,6 @@ from ingestion.sources import (
     GreenhouseAdapter,
     LeverAdapter,
     LinkedInAdapter,
-    SerpApiGoogleJobsAdapter,
     SourceConfig,
     WorkdayAdapter,
 )
@@ -371,75 +370,7 @@ def test_workday_adapter_paginates_all_pages_and_fetches_details():
     assert "Terraform" in items[1].description
 
 
-def test_serpapi_google_jobs_discovery_selects_company_or_linkedin_and_rejects_aggregators():
-    routes = {
-        "https://serpapi.com/search.json?engine=google_jobs&q=Software+Intern+India&location=India&gl=in&hl=en&api_key=test-key": (
-            200,
-            {
-                "jobs_results": [
-                    {
-                        "job_id": "serp-1",
-                        "title": "Software Engineering Intern",
-                        "company_name": "Razorpay",
-                        "location": "Bengaluru, India",
-                        "description": "Python and TypeScript backend internship.",
-                        "detected_extensions": {"schedule_type": "Internship"},
-                        "apply_options": [
-                            {"title": "Indeed", "link": "https://in.indeed.com/viewjob?jk=1"},
-                            {"title": "Razorpay Careers", "link": "https://boards.greenhouse.io/razorpay/jobs/123"},
-                        ],
-                    },
-                    {
-                        "job_id": "serp-2",
-                        "title": "Graduate Software Engineer (Fresher)",
-                        "company_name": "Cloud India",
-                        "location": "Hyderabad, India",
-                        "description": "Full-time entry-level role.",
-                        "apply_options": [
-                            {"title": "Naukri", "link": "https://www.naukri.com/job-listings-1"},
-                            {"title": "LinkedIn", "link": "https://www.linkedin.com/jobs/view/999001/"},
-                        ],
-                    },
-                    {
-                        "job_id": "serp-3",
-                        "title": "Frontend Intern (Rejected Aggregator Only)",
-                        "company_name": "Some Startup",
-                        "location": "Remote, India",
-                        "description": "React internship.",
-                        "apply_options": [
-                            {"title": "Wellfound", "link": "https://wellfound.com/jobs/123"},
-                            {"title": "Internshala", "link": "https://internshala.com/internship/detail/123"},
-                            {"title": "Glassdoor", "link": "https://www.glassdoor.co.in/job-listing/123"},
-                        ],
-                    },
-                ]
-            },
-        )
-    }
 
-    source = SourceConfig(
-        name="SerpApi Google Jobs Discovery",
-        slug="serpapi-india",
-        source_type="COMPANY_CAREERS",
-        adapter_type="serpapi_google_jobs",
-        base_url="https://serpapi.com/search.json",
-        company_name="Various",
-        company_slug="various",
-        rate_limit_ms=0,
-        respect_robots_txt=False,
-        config={"api_key": "test-key", "query": "Software Intern India"},
-    )
-
-    with RespectfulHttpClient(transport=_mock_transport(routes)) as client:
-        items = SerpApiGoogleJobsAdapter(client).fetch_listings(source)
-
-    assert len(items) == 2
-    assert items[0].external_id == "serp-1"
-    assert items[0].apply_url == "https://boards.greenhouse.io/razorpay/jobs/123"
-    assert items[0].source_name == "Greenhouse"
-    assert items[1].external_id == "serp-2"
-    assert items[1].apply_url == "https://www.linkedin.com/jobs/view/999001/"
-    assert items[1].source_name == "LinkedIn Jobs"
 
 
 def test_linkedin_adapter_paginates_and_fails_closed_on_authwall():

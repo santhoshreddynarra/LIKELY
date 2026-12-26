@@ -21,12 +21,14 @@ export function getLogger(): Logger {
       paths: [
         "req.headers.authorization",
         "req.headers.cookie",
+        "req.headers['x-rapidapi-key']",
         "password",
         "*.password",
         "*.passwordHash",
         "*.token",
         "*.jwt",
-        "*.secret"
+        "*.secret",
+        "*.apiKey"
       ],
       censor: "[REDACTED]"
     },
